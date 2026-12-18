@@ -23,24 +23,26 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3
   grid-template-columns:auto minmax(0,1fr);align-items:center}
 #player[hidden]{display:none}
 #art{height:min(78vh,52vw);aspect-ratio:1;border-radius:10px;background:rgba(255,255,255,.08) center/cover;box-shadow:0 18px 60px rgba(0,0,0,.45)}
-#info{display:flex;flex-direction:column;gap:clamp(10px,2.4vmin,24px)}
+#info{display:flex;flex-direction:column;align-items:center;text-align:center;gap:clamp(10px,2.6vmin,28px)}
+#info>*{width:100%;max-width:620px}
 #title{font-weight:800;font-size:clamp(26px,5.4vmin,56px);line-height:1.05;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #artist{font-size:clamp(17px,3.2vmin,30px);color:var(--soft);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #device{font-size:14px;color:var(--soft);margin:0}
-#bar{height:28px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+#bar{height:32px;display:flex;align-items:center;cursor:pointer;touch-action:none}
 #bar div{height:6px;width:100%;background:var(--line);border-radius:3px;overflow:hidden}
 #fill{height:100%;width:0;background:#fff;border-radius:3px}
 #times{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin-top:-8px;font-variant-numeric:tabular-nums}
-#ctrl{display:flex;align-items:center;justify-content:space-between;max-width:520px;gap:8px}
-#ctrl button{width:clamp(52px,11vmin,84px);height:clamp(52px,11vmin,84px)}
-#ctrl svg{width:46%;height:46%;fill:currentColor}
+#ctrl{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ctrl button{width:clamp(64px,14vmin,100px);height:clamp(64px,14vmin,100px)}
+#ctrl #play{width:clamp(84px,20vmin,136px);height:clamp(84px,20vmin,136px)}
+#ctrl svg{width:56%;height:56%;fill:currentColor}
 #play{background:#fff;color:#111}
 #play svg{width:42%;height:42%}
-#ctrl .side svg{width:38%;height:38%;opacity:.8}
+#ctrl .side svg{width:46%;height:46%;opacity:.8}
 #ctrl .side.on svg{opacity:1}
 #ctrl .side.on::after{content:"";position:absolute;width:5px;height:5px;border-radius:50%;background:currentColor;transform:translateY(22px)}
 #ctrl .side{position:relative}
-#vol{display:flex;align-items:center;gap:12px;max-width:520px}
+#vol{display:flex;align-items:center;gap:12px}
 #vol svg{width:22px;height:22px;fill:var(--soft);flex:none}
 #vol input{width:100%;accent-color:#fff;height:28px}
 #msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:8px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
