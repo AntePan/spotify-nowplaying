@@ -177,6 +177,8 @@ html:has(#clock:not([hidden])){background:#000}
 #time{font-weight:800;font-size:clamp(96px,min(50vmin,30vw),460px);line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#e8e8e8}
 #date{font-size:clamp(20px,min(7.5vmin,4.5vw),56px);color:rgba(255,255,255,.55)}
 #date::first-letter{text-transform:uppercase}
+#clockNow{font-size:clamp(14px,min(4.2vmin,2.6vw),26px);color:rgba(255,255,255,.45);max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;order:9;margin-top:clamp(4px,1.5vmin,14px)}
+#clockNow:empty{display:none}
 #weather{display:flex;align-items:center;gap:.45em;font-size:clamp(18px,min(6.4vmin,4vw),44px);color:rgba(255,255,255,.78);margin-top:clamp(2px,1vmin,10px)}
 #wxIcon svg{width:1.5em;height:1.5em;fill:currentColor}
 #wxTemp{font-weight:800;font-variant-numeric:tabular-nums}
@@ -186,6 +188,7 @@ html:has(#clock:not([hidden])){background:#000}
 <section id="clock" hidden title="Tryck för att visa spelaren">
   <div id="time">00:00</div>
   <div id="date"></div>
+  <div id="clockNow"></div>
   <div id="weather" hidden><span id="wxIcon"></span><span id="wxTemp"></span><span id="wxDesc"></span><span id="wxRange"></span></div>
 </section>
 
@@ -217,6 +220,7 @@ html:has(#clock:not([hidden])){background:#000}
 
 <div id="dropdown" hidden>
   <button id="mDev"><svg viewBox="0 0 24 24"><path d="M3 5h12v9H3zm-2 11h16v2H1zM18 6h5v13h-5zm2.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm0-6a1 1 0 100 2 1 1 0 000-2z"/></svg>Byt enhet</button>
+  <button id="mClock"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 110 20 10 10 0 010-20zm0 2a8 8 0 100 16 8 8 0 000-16zm1 3v4.6l3.2 3.2-1.4 1.4L11 12.4V7z"/></svg>Visa klocka</button>
   <button id="mMin"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zm2 2v12h12V6z"/></svg><span id="mMinTxt">Minimalt läge</span></button>
   <button id="mWx"><svg viewBox="0 0 24 24"><path d="M7 19a5 5 0 01-.6-10 6.5 6.5 0 0112.4 1.7A4.2 4.2 0 0118 19z"/></svg>Väderort…</button>
   <button id="mOut"><svg viewBox="0 0 24 24"><path d="M10 3h9a2 2 0 012 2v14a2 2 0 01-2 2h-9v-2h9V5h-9zm1.6 4.4L13 6l6 6-6 6-1.4-1.4 3.6-3.6H3v-2h12.2z"/></svg>Logga ut</button>
@@ -393,7 +397,7 @@ function clockShowing(){ return !$('clock').hidden; }
 function updateView(){
   if (!loggedIn) return;
   const now = Date.now();
-  const idle = (!state?.item && now > wakeUntil) || (!!state?.item && !state.is_playing && pausedSince && now - pausedSince > IDLE_MS);
+  const idle = clockForced || (!state?.item && now > wakeUntil) || (!!state?.item && !state.is_playing && pausedSince && now - pausedSince > IDLE_MS);
   $('clock').hidden = !idle;
   document.body.classList.toggle('clockmode', !!idle);
   if (idle) menu(false);
@@ -412,6 +416,7 @@ function render(){
   $('next').classList.toggle('blocked', !!dis.skipping_next);
   $('prev').classList.toggle('blocked', !!dis.skipping_prev);
   $('bar').classList.toggle('blocked', !!dis.seeking);
+  $('clockNow').textContent = it && playing ? '♪ ' + it.name + ' · ' + (it.artists ? it.artists.map(a => a.name).join(', ') : (it.show?.name || '')) : '';
   renderLike();
   if (!it) {
     if (lastArt) swapBackdrop('');
@@ -745,11 +750,13 @@ function openWeather(){
   };
   setTimeout(() => inp.focus(), 50);
 }
+$('mClock').onclick = () => { menu(false); clockForced = true; render(); };
 $('mWx').onclick = () => { menu(false); openWeather(); };
 
 /* Klockan: tryck var som helst för att visa spelaren */
-let wakeUntil = 0;
+let wakeUntil = 0, clockForced = false;
 $('clock').onclick = () => {
+  clockForced = false;
   wakeUntil = Date.now() + 30000;                  // utan musik: tillbaka till klockan efter 30 s
   if (state?.item && !state.is_playing) pausedSince = Date.now();   // pausad: ny 5-minutersperiod
   render();
