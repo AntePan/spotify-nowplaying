@@ -427,8 +427,17 @@ function setBg(url){
       }
       r /= n; g /= n; b /= n;
       const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      const k = lum > 70 ? 70 / lum : 1;
-      document.body.style.backgroundColor = `rgb(${r*k|0},${g*k|0},${b*k|0})`;
+      // Håll ljusstyrkan mellan MIN och MAX så att texten syns och sidan inte blir kolsvart
+      const MIN = 42, MAX = 70;
+      if (lum > MAX) { const k = MAX / lum; r *= k; g *= k; b *= k; }
+      else if (lum < MIN) {
+        const k = lum > 4 ? Math.min(MIN / lum, 2.2) : 1;   // förstärk färgen lite
+        r *= k; g *= k; b *= k;
+        const l2 = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        const add = Math.max(0, MIN - l2);                  // lyft resten med neutral grå
+        r += add; g += add; b += add;
+      }
+      document.body.style.backgroundColor = `rgb(${Math.min(255, r)|0},${Math.min(255, g)|0},${Math.min(255, b)|0})`;
     } catch { document.body.style.backgroundColor = ''; }
   };
   im.src = url;
