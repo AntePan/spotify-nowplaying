@@ -121,6 +121,7 @@ button:active{transform:scale(.9)}
 #volume:disabled{opacity:.35}
 .corner{position:fixed;top:max(env(safe-area-inset-top),10px);width:44px;height:44px;opacity:.35;z-index:5}
 .corner svg{width:22px;height:22px;fill:#fff}
+body.clockmode .corner,body.clockmode #dropdown{display:none}
 #menu{right:max(env(safe-area-inset-right),10px)}
 #menu[aria-expanded=true]{opacity:1}
 #dropdown{position:fixed;top:calc(max(env(safe-area-inset-top),10px) + 50px);right:max(env(safe-area-inset-right),10px);background:#262626;border-radius:12px;padding:6px;z-index:8;min-width:200px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
@@ -170,7 +171,9 @@ body.minimal.peek #info{animation:fadein .3s ease}
 
 <!-- ============ Klocka ============ -->
 <style>
-#clock{cursor:pointer;position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,2vmin,20px);transform:translate(calc(var(--dx) * 3),calc(var(--dy) * 3));transition:transform 3s ease;z-index:3}
+#clock{cursor:pointer;position:fixed;inset:-80px;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,2vmin,20px);z-index:3}
+#clock>*{transform:translate(calc(var(--dx) * 3),calc(var(--dy) * 3));transition:transform 3s ease}
+html:has(#clock:not([hidden])){background:#000}
 #time{font-weight:800;font-size:clamp(96px,min(50vmin,30vw),460px);line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#e8e8e8}
 #date{font-size:clamp(20px,min(7.5vmin,4.5vw),56px);color:rgba(255,255,255,.55)}
 #date::first-letter{text-transform:uppercase}
@@ -392,6 +395,8 @@ function updateView(){
   const now = Date.now();
   const idle = (!state?.item && now > wakeUntil) || (!!state?.item && !state.is_playing && pausedSince && now - pausedSince > IDLE_MS);
   $('clock').hidden = !idle;
+  document.body.classList.toggle('clockmode', !!idle);
+  if (idle) menu(false);
   $('player').hidden = idle;
   if (idle) tickClock();
 }
