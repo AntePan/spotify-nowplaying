@@ -174,9 +174,10 @@ body.minimal.peek #info{animation:fadein .3s ease}
 #clock{cursor:pointer;position:fixed;inset:-80px;background:#000;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;z-index:3}
 #time{grid-row:2;text-align:center;text-indent:-.02em}
 #below{grid-row:3;align-self:start;display:flex;flex-direction:column;align-items:center;gap:clamp(4px,1.5vmin,14px);padding-top:clamp(4px,1.5vmin,16px)}
-#clock>*{transform:translate(calc(var(--dx) * 3),calc(var(--dy) * 3));transition:transform 3s ease}
+#clock>*{transform:translate(calc(var(--dx) * .7),calc(var(--dy) * .7));transition:transform 3s ease}
 html:has(#clock:not([hidden])){background:#000}
 #time{font-weight:800;font-size:clamp(110px,min(62vmin,34vw),560px);line-height:.9;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#e8e8e8;transition:font-size .4s ease}
+@supports (text-box: trim-both cap alphabetic){#time{text-box:trim-both cap alphabetic;line-height:1}}
 body.bare #time{font-size:clamp(120px,min(85vmin,32vw),900px)}
 body.bare #below{display:none}
 #meta{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:.9em;row-gap:.2em;font-size:clamp(18px,min(6.6vmin,3.6vw),48px)}
@@ -223,6 +224,9 @@ body.bare #below{display:none}
 .switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
 .opt[aria-checked=true] .switch{background:var(--green)}
 .opt[aria-checked=true] .switch::after{transform:translateX(18px)}
+#devList .seg{display:flex;gap:6px;padding:4px 14px 8px;flex-wrap:wrap}
+#devList .seg button{width:auto;min-height:44px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.1);font-weight:600;justify-content:center;flex:1 0 auto}
+#devList .seg button[aria-pressed=true]{background:var(--green);color:#000}
 #devList h3{font-size:13px;font-weight:600;color:var(--soft);margin:14px 14px 4px;letter-spacing:.02em}
 #devList .pill{width:auto;min-height:48px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.12);font-weight:600;justify-content:center}
 </style>
@@ -746,7 +750,8 @@ function setPlace(p){ store.set('wx', p ? JSON.stringify(p) : null); loadWeather
 function openClockSettings(){
   openSheet('Klockskärm');
   const list = $('devList');
-  list.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'Visa under klockan' }));
+  list.replaceChildren(row('Visa klockan nu', 'Tryck på klockan för att komma tillbaka', showClockNow, 'play1'),
+    Object.assign(document.createElement('h3'), { textContent: 'Visa under klockan' }));
   for (const k of Object.keys(CLK)) {
     const b = document.createElement('button');
     b.className = 'opt'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(clkOpt(k)));
@@ -758,7 +763,15 @@ function openClockSettings(){
   list.append(Object.assign(document.createElement('h3'), { textContent: 'Väder' }));
   const p = wxPlace();
   list.append(row(p ? 'Väderort: ' + p.name : 'Välj väderort', p ? 'Tryck för att byta' : 'Sök ort eller använd din position', openWeather));
-  list.append(row('Visa klockan nu', '', () => { $('sheet').hidden = true; clockForced = true; render(); }, 'play1'));
+  list.append(Object.assign(document.createElement('h3'), { textContent: 'Tillbaka till klockan när skärmen inte rörs' }));
+  const seg = document.createElement('div'); seg.className = 'seg';
+  for (const [sec, label] of AUTO) {
+    const b = Object.assign(document.createElement('button'), { textContent: label });
+    b.setAttribute('aria-pressed', String(autoSec() === sec));
+    b.onclick = () => { store.set('clk_auto', sec ? String(sec) : null); seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); touch(); };
+    seg.append(b);
+  }
+  list.append(seg, Object.assign(document.createElement('p'), { textContent: 'Gäller även när musik spelas.', style: 'font-size:14px;margin:0 14px' }));
 }
 function openWeather(){
   openSheet('Väderort');
@@ -795,14 +808,31 @@ function openWeather(){
   };
   setTimeout(() => inp.focus(), 50);
 }
-$('mClock').onclick = () => { menu(false); clockForced = true; render(); };
+$('mClock').onclick = e => { e.stopPropagation(); showClockNow(); };
 $('mWx').onclick = () => { menu(false); openClockSettings(); };
 applyClockOpts();
 
 /* Klockan: tryck var som helst för att visa spelaren */
-let wakeUntil = 0, clockForced = false;
+let wakeUntil = 0, clockForced = false, clockShownAt = 0, lastTouch = Date.now();
+const AUTO = [[0, 'Av'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']];
+function autoSec(){ return +store.get('clk_auto') || 0; }
+function touch(){ lastTouch = Date.now(); }
+for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, touch, true);
+function showClockNow(){
+  $('sheet').hidden = true; menu(false);
+  clockForced = true; clockShownAt = Date.now();
+  render();
+}
+// Skärmsläckare: tillbaka till klockan efter vald tid utan tryck
+setInterval(() => {
+  const sec = autoSec();
+  if (!sec || !loggedIn || clockForced || clockShowing()) return;
+  if (!$('sheet').hidden || !$('dropdown').hidden || dragging) return;
+  if (Date.now() - lastTouch > sec * 1000) showClockNow();
+}, 1000);
 $('clock').onclick = () => {
-  clockForced = false;
+  if (Date.now() - clockShownAt < 700) return;   // ignorera "spöktryck" direkt efter att klockan visats
+  clockForced = false; touch();
   wakeUntil = Date.now() + 30000;                  // utan musik: tillbaka till klockan efter 30 s
   if (state?.item && !state.is_playing) pausedSince = Date.now();   // pausad: ny 5-minutersperiod
   render();
