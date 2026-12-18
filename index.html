@@ -176,10 +176,12 @@ body.minimal.peek #info{animation:fadein .3s ease}
 #below{grid-row:3;align-self:start;display:flex;flex-direction:column;align-items:center;gap:clamp(4px,1.5vmin,14px);padding-top:clamp(4px,1.5vmin,16px)}
 #clock>*{transform:translate(calc(var(--dx) * 3),calc(var(--dy) * 3));transition:transform 3s ease}
 html:has(#clock:not([hidden])){background:#000}
-#time{font-weight:800;font-size:clamp(110px,min(62vmin,34vw),560px);line-height:.9;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#e8e8e8}
+#time{font-weight:800;font-size:clamp(110px,min(62vmin,34vw),560px);line-height:.9;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#e8e8e8;transition:font-size .4s ease}
+body.bare #time{font-size:clamp(120px,min(85vmin,32vw),900px)}
+body.bare #below{display:none}
 #meta{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:.9em;row-gap:.2em;font-size:clamp(18px,min(6.6vmin,3.6vw),48px)}
 #date{color:rgba(255,255,255,.55)}
-#weather:not([hidden])::before{content:"";width:1px;height:1em;background:rgba(255,255,255,.25);margin-right:.45em}
+#date:not([hidden])+#weather:not([hidden])::before{content:"";width:1px;height:1em;background:rgba(255,255,255,.25);margin-right:.45em}
 #date::first-letter{text-transform:uppercase}
 #clockNow{font-size:clamp(14px,min(4.2vmin,2.6vw),26px);color:rgba(255,255,255,.45);max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #clockNow:empty{display:none}
@@ -216,6 +218,12 @@ html:has(#clock:not([hidden])){background:#000}
 #devList .play1 .name{color:var(--green)}
 #devList form{display:flex;gap:8px;margin:4px 0 10px}
 #devList input{flex:1;font:inherit;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff}
+#devList .opt{justify-content:space-between}
+.switch{flex:none;width:46px;height:28px;border-radius:14px;background:rgba(255,255,255,.2);position:relative;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.opt[aria-checked=true] .switch{background:var(--green)}
+.opt[aria-checked=true] .switch::after{transform:translateX(18px)}
+#devList h3{font-size:13px;font-weight:600;color:var(--soft);margin:14px 14px 4px;letter-spacing:.02em}
 #devList .pill{width:auto;min-height:48px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.12);font-weight:600;justify-content:center}
 </style>
 <div id="sheet" hidden><div class="panel">
@@ -230,7 +238,7 @@ html:has(#clock:not([hidden])){background:#000}
   <button id="mDev"><svg viewBox="0 0 24 24"><path d="M3 5h12v9H3zm-2 11h16v2H1zM18 6h5v13h-5zm2.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm0-6a1 1 0 100 2 1 1 0 000-2z"/></svg>Byt enhet</button>
   <button id="mClock"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 110 20 10 10 0 010-20zm0 2a8 8 0 100 16 8 8 0 000-16zm1 3v4.6l3.2 3.2-1.4 1.4L11 12.4V7z"/></svg>Visa klocka</button>
   <button id="mMin"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zm2 2v12h12V6z"/></svg><span id="mMinTxt">Minimalt läge</span></button>
-  <button id="mWx"><svg viewBox="0 0 24 24"><path d="M7 19a5 5 0 01-.6-10 6.5 6.5 0 0112.4 1.7A4.2 4.2 0 0118 19z"/></svg>Väderort…</button>
+  <button id="mWx"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v10h12V7zm2 2h3v6H8zm5 0h3v6h-3z"/></svg>Klockskärm…</button>
   <button id="mOut"><svg viewBox="0 0 24 24"><path d="M10 3h9a2 2 0 012 2v14a2 2 0 01-2 2h-9v-2h9V5h-9zm1.6 4.4L13 6l6 6-6 6-1.4-1.4 3.6-3.6H3v-2h12.2z"/></svg>Logga ut</button>
 </div>
 
@@ -425,6 +433,7 @@ function render(){
   $('prev').classList.toggle('blocked', !!dis.skipping_prev);
   $('bar').classList.toggle('blocked', !!dis.seeking);
   $('clockNow').textContent = it && playing ? '♪ ' + it.name + ' · ' + (it.artists ? it.artists.map(a => a.name).join(', ') : (it.show?.name || '')) : '';
+  applyClockOpts();
   renderLike();
   if (!it) {
     if (lastArt) swapBackdrop('');
@@ -702,11 +711,21 @@ function wmo(c, day){
   return ['cloud', ''];
 }
 function wxPlace(){ try { return JSON.parse(store.get('wx') || 'null'); } catch { return null; } }
-let wxTimer = null;
+let wxTimer = null, wxReady = false;
+/* Val för klockskärmen */
+const CLK = { date: 'Datum', wx: 'Väder', now: 'Vad som spelas' };
+function clkOpt(k){ return store.get('clk_' + k) !== '0'; }
+function applyClockOpts(){
+  $('date').hidden = !clkOpt('date');
+  $('weather').hidden = !(clkOpt('wx') && wxReady);
+  $('clockNow').hidden = !clkOpt('now');
+  const anyNow = clkOpt('now') && !!$('clockNow').textContent;
+  document.body.classList.toggle('bare', $('date').hidden && $('weather').hidden && !anyNow && !(clkOpt('now') && state?.is_playing));
+}
 async function loadWeather(){
   clearTimeout(wxTimer);
   const p = wxPlace();
-  if (!p) { $('weather').hidden = true; return; }
+  if (!p) { wxReady = false; applyClockOpts(); return; }
   wxTimer = setTimeout(loadWeather, 15 * 60 * 1000);
   try {
     const q = new URLSearchParams({ latitude: p.lat, longitude: p.lon, current: 'temperature_2m,weather_code,is_day', daily: 'temperature_2m_max,temperature_2m_min', timezone: 'auto', forecast_days: '1' });
@@ -720,10 +739,27 @@ async function loadWeather(){
     $('wxDesc').textContent = desc;
     $('wxRange').textContent = '↑' + Math.round(j.daily.temperature_2m_max[0]) + '° ↓' + Math.round(j.daily.temperature_2m_min[0]) + '°';
     $('weather').title = p.name;
-    $('weather').hidden = false;
+    wxReady = true; applyClockOpts();
   } catch { wxTimer = setTimeout(loadWeather, 5 * 60 * 1000); }
 }
-function setPlace(p){ store.set('wx', p ? JSON.stringify(p) : null); $('sheet').hidden = true; loadWeather(); if (p) toast('Väder för ' + p.name); }
+function setPlace(p){ store.set('wx', p ? JSON.stringify(p) : null); loadWeather(); if (p) toast('Väder för ' + p.name); openClockSettings(); }
+function openClockSettings(){
+  openSheet('Klockskärm');
+  const list = $('devList');
+  list.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'Visa under klockan' }));
+  for (const k of Object.keys(CLK)) {
+    const b = document.createElement('button');
+    b.className = 'opt'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(clkOpt(k)));
+    b.append(Object.assign(document.createElement('span'), { className: 'name', textContent: CLK[k] }), Object.assign(document.createElement('span'), { className: 'switch' }));
+    b.onclick = () => { const on = !clkOpt(k); store.set('clk_' + k, on ? null : '0'); b.setAttribute('aria-checked', String(on)); applyClockOpts(); };
+    list.append(b);
+  }
+  list.append(Object.assign(document.createElement('p'), { textContent: 'Stäng av allt så fyller klockan hela skärmen.', style: 'font-size:14px;margin:6px 14px 0' }));
+  list.append(Object.assign(document.createElement('h3'), { textContent: 'Väder' }));
+  const p = wxPlace();
+  list.append(row(p ? 'Väderort: ' + p.name : 'Välj väderort', p ? 'Tryck för att byta' : 'Sök ort eller använd din position', openWeather));
+  list.append(row('Visa klockan nu', '', () => { $('sheet').hidden = true; clockForced = true; render(); }, 'play1'));
+}
 function openWeather(){
   openSheet('Väderort');
   const list = $('devList');
@@ -743,6 +779,7 @@ function openWeather(){
   list.replaceChildren(f, here, res);
   const cur = wxPlace();
   if (cur) list.append(row('Ta bort väder', 'Nu: ' + cur.name, () => setPlace(null)));
+  list.append(row('← Tillbaka', '', openClockSettings));
   f.onsubmit = async e => {
     e.preventDefault();
     const name = inp.value.trim();
@@ -759,7 +796,8 @@ function openWeather(){
   setTimeout(() => inp.focus(), 50);
 }
 $('mClock').onclick = () => { menu(false); clockForced = true; render(); };
-$('mWx').onclick = () => { menu(false); openWeather(); };
+$('mWx').onclick = () => { menu(false); openClockSettings(); };
+applyClockOpts();
 
 /* Klockan: tryck var som helst för att visa spelaren */
 let wakeUntil = 0, clockForced = false;
