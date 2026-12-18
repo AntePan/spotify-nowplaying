@@ -170,28 +170,20 @@ body.minimal.peek #info{animation:fadein .3s ease}
 
 <!-- ============ Klocka ============ -->
 <style>
-#clock{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,2vmin,20px);transform:translate(calc(var(--dx) * 3),calc(var(--dy) * 3));transition:transform 3s ease;z-index:3}
-#time{font-weight:800;font-size:clamp(84px,36vmin,300px);line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#e8e8e8}
-#date{font-size:clamp(18px,6vmin,44px);color:rgba(255,255,255,.55)}
+#clock{cursor:pointer;position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,2vmin,20px);transform:translate(calc(var(--dx) * 3),calc(var(--dy) * 3));transition:transform 3s ease;z-index:3}
+#time{font-weight:800;font-size:clamp(96px,min(50vmin,30vw),460px);line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#e8e8e8}
+#date{font-size:clamp(20px,min(7.5vmin,4.5vw),56px);color:rgba(255,255,255,.55)}
 #date::first-letter{text-transform:uppercase}
-#weather{display:flex;align-items:center;gap:.45em;font-size:clamp(18px,5.4vmin,34px);color:rgba(255,255,255,.78);margin-top:clamp(2px,1vmin,10px)}
+#weather{display:flex;align-items:center;gap:.45em;font-size:clamp(18px,min(6.4vmin,4vw),44px);color:rgba(255,255,255,.78);margin-top:clamp(2px,1vmin,10px)}
 #wxIcon svg{width:1.5em;height:1.5em;fill:currentColor}
 #wxTemp{font-weight:800;font-variant-numeric:tabular-nums}
 #wxRange{color:rgba(255,255,255,.45);font-size:.8em;font-variant-numeric:tabular-nums}
 #wxDesc::after{content:"·";margin-left:.45em;color:rgba(255,255,255,.35)}
-#clockCtrl{display:flex;gap:clamp(16px,4vmin,32px);align-items:center;margin-top:clamp(10px,4vmin,36px)}
-#clockPlay{width:clamp(68px,17vmin,110px);height:clamp(68px,17vmin,110px);background:rgba(255,255,255,.9);color:#000}
-#clockPlay svg{width:42%;height:42%;fill:currentColor}
-#clockHint{font-size:14px;color:rgba(255,255,255,.4);min-height:1.4em;margin:0}
 </style>
-<section id="clock" hidden>
+<section id="clock" hidden title="Tryck för att visa spelaren">
   <div id="time">00:00</div>
   <div id="date"></div>
   <div id="weather" hidden><span id="wxIcon"></span><span id="wxTemp"></span><span id="wxDesc"></span><span id="wxRange"></span></div>
-  <div id="clockCtrl">
-    <button id="clockPlay" aria-label="Spela"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
-  </div>
-  <p id="clockHint"></p>
 </section>
 
 <!-- ============ Enhetsväljare ============ -->
@@ -397,7 +389,8 @@ $('like').onclick = async () => {
 function clockShowing(){ return !$('clock').hidden; }
 function updateView(){
   if (!loggedIn) return;
-  const idle = !state?.item || (!state.is_playing && pausedSince && Date.now() - pausedSince > IDLE_MS);
+  const now = Date.now();
+  const idle = (!state?.item && now > wakeUntil) || (!!state?.item && !state.is_playing && pausedSince && now - pausedSince > IDLE_MS);
   $('clock').hidden = !idle;
   $('player').hidden = idle;
   if (idle) tickClock();
@@ -414,9 +407,17 @@ function render(){
   $('next').classList.toggle('blocked', !!dis.skipping_next);
   $('prev').classList.toggle('blocked', !!dis.skipping_prev);
   $('bar').classList.toggle('blocked', !!dis.seeking);
-  $('clockHint').textContent = state?.device ? 'Fortsätt på ' + state.device.name : '';
   renderLike();
-  if (!it) { if (lastArt) swapBackdrop(''); lastArt = ''; setBg(null); return; }
+  if (!it) {
+    if (lastArt) swapBackdrop('');
+    lastArt = ''; setBg(null);
+    $('art').style.backgroundImage = '';
+    $('title').textContent = 'Ingenting spelas';
+    $('artist').textContent = 'Tryck på play för att fortsätta';
+    $('album').textContent = ''; $('upnext').textContent = '';
+    $('fill').style.width = '0'; $('cur').textContent = '0:00'; $('dur').textContent = '0:00';
+    return;
+  }
   $('title').textContent = it.name;
   $('artist').textContent = it.artists ? it.artists.map(a => a.name).join(', ') : (it.show?.name || '');
   const year = (it.album?.release_date || it.release_date || '').slice(0, 4);
@@ -446,7 +447,7 @@ function tick(){
     $('dur').textContent = fmt(dur);
     if (state.is_playing && pos >= dur - 300) setTimeout(poll, 600);
   }
-  if (loggedIn && state && !state.is_playing) updateView();
+  if (loggedIn && !state?.is_playing) updateView();
 }
 setInterval(tick, 500);
 
@@ -516,6 +517,7 @@ setInterval(shift, 120000);
 
 /* ---------- Kontroller ---------- */
 function togglePlay(){
+  if (!state?.item) { resume(); return; }
   const p = !!state?.is_playing;
   act('PUT', p ? '/me/player/pause' : '/me/player/play', () => {
     if (!state) return;
@@ -740,9 +742,18 @@ function openWeather(){
 }
 $('mWx').onclick = () => { menu(false); openWeather(); };
 
-/* Spela från klockan */
+/* Klockan: tryck var som helst för att visa spelaren */
+let wakeUntil = 0;
+$('clock').onclick = () => {
+  wakeUntil = Date.now() + 30000;                  // utan musik: tillbaka till klockan efter 30 s
+  if (state?.item && !state.is_playing) pausedSince = Date.now();   // pausad: ny 5-minutersperiod
+  render();
+  if (minimal) peek();
+};
+
+/* Starta musik när inget är igång */
 async function devices(){ return (await api('GET', '/me/player/devices'))?.devices || []; }
-$('clockPlay').onclick = async () => {
+async function resume(){
   try {
     await api('PUT', '/me/player/play');
     pausedSince = 0;
