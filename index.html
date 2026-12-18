@@ -171,15 +171,19 @@ body.minimal.peek #info{animation:fadein .3s ease}
 
 <!-- ============ Klocka ============ -->
 <style>
-#clock{cursor:pointer;position:fixed;inset:-80px;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,2vmin,20px);z-index:3}
+#clock{cursor:pointer;position:fixed;inset:-80px;background:#000;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;z-index:3}
+#time{grid-row:2;text-align:center;text-indent:-.02em}
+#below{grid-row:3;align-self:start;display:flex;flex-direction:column;align-items:center;gap:clamp(4px,1.5vmin,14px);padding-top:clamp(4px,1.5vmin,16px)}
 #clock>*{transform:translate(calc(var(--dx) * 3),calc(var(--dy) * 3));transition:transform 3s ease}
 html:has(#clock:not([hidden])){background:#000}
-#time{font-weight:800;font-size:clamp(96px,min(50vmin,30vw),460px);line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#e8e8e8}
-#date{font-size:clamp(20px,min(7.5vmin,4.5vw),56px);color:rgba(255,255,255,.55)}
+#time{font-weight:800;font-size:clamp(110px,min(62vmin,34vw),560px);line-height:.9;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#e8e8e8}
+#meta{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:.9em;row-gap:.2em;font-size:clamp(18px,min(6.6vmin,3.6vw),48px)}
+#date{color:rgba(255,255,255,.55)}
+#weather:not([hidden])::before{content:"";width:1px;height:1em;background:rgba(255,255,255,.25);margin-right:.45em}
 #date::first-letter{text-transform:uppercase}
-#clockNow{font-size:clamp(14px,min(4.2vmin,2.6vw),26px);color:rgba(255,255,255,.45);max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;order:9;margin-top:clamp(4px,1.5vmin,14px)}
+#clockNow{font-size:clamp(14px,min(4.2vmin,2.6vw),26px);color:rgba(255,255,255,.45);max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #clockNow:empty{display:none}
-#weather{display:flex;align-items:center;gap:.45em;font-size:clamp(18px,min(6.4vmin,4vw),44px);color:rgba(255,255,255,.78);margin-top:clamp(2px,1vmin,10px)}
+#weather{display:flex;align-items:center;gap:.45em;color:rgba(255,255,255,.78)}
 #wxIcon svg{width:1.5em;height:1.5em;fill:currentColor}
 #wxTemp{font-weight:800;font-variant-numeric:tabular-nums}
 #wxRange{color:rgba(255,255,255,.45);font-size:.8em;font-variant-numeric:tabular-nums}
@@ -187,9 +191,13 @@ html:has(#clock:not([hidden])){background:#000}
 </style>
 <section id="clock" hidden title="Tryck för att visa spelaren">
   <div id="time">00:00</div>
+  <div id="below">
+  <div id="meta">
   <div id="date"></div>
-  <div id="clockNow"></div>
   <div id="weather" hidden><span id="wxIcon"></span><span id="wxTemp"></span><span id="wxDesc"></span><span id="wxRange"></span></div>
+  </div>
+  <div id="clockNow"></div>
+  </div>
 </section>
 
 <!-- ============ Enhetsväljare ============ -->
