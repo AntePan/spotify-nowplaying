@@ -897,12 +897,29 @@ $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('shee
 
 /* Helskärm & liggande läge */
 async function lockLandscape(){ try { await screen.orientation?.lock?.('landscape'); } catch {} }
+async function goFull(){
+  await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+  await lockLandscape();
+}
 $('full').onclick = async () => {
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); lockLandscape(); }
+    if (document.fullscreenElement) { store.set('wantFull', null); await document.exitFullscreen(); }
+    else { await goFull(); store.set('wantFull', '1'); }
   } catch { toast('Helskärm stöds inte här. Lägg till sidan på hemskärmen i stället.'); }
 };
+// Efter skärmlås: första trycket återställer helskärm + liggande läge
+let refullArmed = false;
+function armRefull(){
+  if (refullArmed || store.get('wantFull') !== '1' || document.fullscreenElement) return;
+  if (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenEnabled) return;
+  refullArmed = true;
+  const h = async () => {
+    refullArmed = false;
+    document.removeEventListener('pointerup', h, true);
+    try { await goFull(); } catch {}
+  };
+  document.addEventListener('pointerup', h, true);
+}
 function menu(open){ $('dropdown').hidden = !open; $('menu').setAttribute('aria-expanded', String(open)); }
 $('menu').onclick = e => { e.stopPropagation(); menu($('dropdown').hidden); };
 document.addEventListener('click', e => { if (!$('dropdown').hidden && !e.target.closest('#dropdown')) menu(false); });
@@ -914,7 +931,7 @@ $('mOut').onclick = () => { menu(false); logout(); };
 async function keepAwake(){
   try { if ('wakeLock' in navigator && !document.hidden) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && loggedIn) { keepAwake(); poll(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && loggedIn) { keepAwake(); lockLandscape(); armRefull(); poll(); } });
 
 /* ---------- Start ---------- */
 function showSetup(){
