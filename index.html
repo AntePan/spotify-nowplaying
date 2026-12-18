@@ -84,19 +84,23 @@ svg{display:block}
 #like[disabled]{opacity:.3}
 #bottom{display:flex;align-items:center;gap:6px}
 #bottom svg{width:26px;height:26px;fill:var(--soft)}
-#mute,#shuffle{width:48px;height:48px;flex:none}
+#mute{width:48px;height:48px;flex:none}
 #mute{margin-left:-12px}
 #mute.off svg{fill:#fff}
-#shuffle{margin-right:-12px}
 #shuffle.on svg{fill:var(--green)}
 #shuffle.smart svg{fill:var(--green)}
-#shuffle.smart::after{content:"";position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--green)}
+#shuffle.smart::after{content:"";position:absolute;top:22%;right:22%;width:7px;height:7px;border-radius:50%;background:var(--green)}
 #shuffle{position:relative}
 .blocked{opacity:.3}
 #volume{width:100%;accent-color:#fff;height:32px}
 .corner{position:fixed;top:max(env(safe-area-inset-top),10px);width:44px;height:44px;opacity:.35;z-index:5}
 .corner svg{width:22px;height:22px;fill:#fff}
 #menu{right:max(env(safe-area-inset-right),10px)}
+#menu[aria-expanded=true]{opacity:1}
+#dropdown{position:fixed;top:calc(max(env(safe-area-inset-top),10px) + 50px);right:max(env(safe-area-inset-right),10px);background:#262626;border-radius:12px;padding:6px;z-index:8;min-width:200px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#dropdown button{width:100%;display:flex;justify-content:flex-start;gap:12px;align-items:center;padding:0 14px;height:52px;border-radius:8px;font-size:17px;text-align:left}
+#dropdown button:hover{background:rgba(255,255,255,.08)}
+#dropdown svg{width:22px;height:22px;fill:var(--soft);flex:none}
 #full{right:calc(max(env(safe-area-inset-right),10px) + 46px)}
 @media (orientation:portrait){
   #player{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:center;justify-items:center;padding-left:max(env(safe-area-inset-left),20px);padding-right:max(env(safe-area-inset-right),20px)}
@@ -121,12 +125,11 @@ svg{display:block}
       <button id="prev" aria-label="Föregående"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
       <button id="play" aria-label="Spela/pausa"><svg viewBox="0 0 24 24" class="playIcon"><path d="M7 4v16l13-8z"/></svg></button>
       <button id="next" aria-label="Nästa"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
-      <button class="side devBtn" aria-label="Byt enhet"><svg viewBox="0 0 24 24"><path d="M3 5h12v9H3zm-2 11h16v2H1zM18 6h5v13h-5zm2.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm0-6a1 1 0 100 2 1 1 0 000-2z"/></svg></button>
+      <button class="side" id="shuffle" aria-label="Blanda"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-3 3.8-1.3-1.6L13.4 6H17V3zM3 6h4.6l9.4 12H17v-3l4 4-4 4v-3h-1.6L6.4 8H3V6zm0 10h3.4l1.8-2.3 1.3 1.6L7.6 18H3v-2z"/></svg></button>
     </div>
     <div id="bottom">
       <button id="mute" aria-label="Ljud av/på"><svg viewBox="0 0 24 24" id="volIcon"></svg></button>
       <input type="range" id="volume" min="0" max="100" step="1" aria-label="Volym">
-      <button id="shuffle" aria-label="Blanda"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-3 3.8-1.3-1.6L13.4 6H17V3zM3 6h4.6l9.4 12H17v-3l4 4-4 4v-3h-1.6L6.4 8H3V6zm0 10h3.4l1.8-2.3 1.3 1.6L7.6 18H3v-2z"/></svg></button>
     </div>
   </div>
 </main>
@@ -140,8 +143,6 @@ svg{display:block}
 #clockCtrl{display:flex;gap:clamp(16px,4vmin,32px);align-items:center;margin-top:clamp(10px,4vmin,36px)}
 #clockPlay{width:clamp(68px,17vmin,110px);height:clamp(68px,17vmin,110px);background:rgba(255,255,255,.9);color:#000}
 #clockPlay svg{width:42%;height:42%;fill:currentColor}
-#clockCtrl .devBtn{width:clamp(52px,12vmin,76px);height:clamp(52px,12vmin,76px);background:rgba(255,255,255,.08)}
-#clockCtrl .devBtn svg{width:46%;height:46%;fill:rgba(255,255,255,.7)}
 #clockHint{font-size:14px;color:rgba(255,255,255,.4);min-height:1.4em;margin:0}
 </style>
 <section id="clock" hidden>
@@ -149,7 +150,6 @@ svg{display:block}
   <div id="date"></div>
   <div id="clockCtrl">
     <button id="clockPlay" aria-label="Spela"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
-    <button class="devBtn" aria-label="Byt enhet"><svg viewBox="0 0 24 24"><path d="M3 5h12v9H3zm-2 11h16v2H1zM18 6h5v13h-5zm2.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm0-6a1 1 0 100 2 1 1 0 000-2z"/></svg></button>
   </div>
   <p id="clockHint"></p>
 </section>
@@ -174,7 +174,12 @@ svg{display:block}
 </div></div>
 
 <button class="corner" id="full" aria-label="Helskärm"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
-<button class="corner" id="menu" aria-label="Logga ut"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4z"/></svg></button>
+<button class="corner" id="menu" aria-label="Meny" aria-expanded="false" aria-controls="dropdown"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4z"/></svg></button>
+
+<div id="dropdown" hidden>
+  <button id="mDev"><svg viewBox="0 0 24 24"><path d="M3 5h12v9H3zm-2 11h16v2H1zM18 6h5v13h-5zm2.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm0-6a1 1 0 100 2 1 1 0 000-2z"/></svg>Byt enhet</button>
+  <button id="mOut"><svg viewBox="0 0 24 24"><path d="M10 3h9a2 2 0 012 2v14a2 2 0 01-2 2h-9v-2h9V5h-9zm1.6 4.4L13 6l6 6-6 6-1.4-1.4 3.6-3.6H3v-2h12.2z"/></svg>Logga ut</button>
+</div>
 
 <style>
 #msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(0,0,0,.8);padding:8px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center;z-index:20}
@@ -562,7 +567,6 @@ async function openDevices(){
     }
   } catch (e) { if (e.message !== 'auth') list.replaceChildren(Object.assign(document.createElement('p'), { textContent: e.message })); }
 }
-$$('.devBtn').forEach(b => b.onclick = openDevices);
 $('sheetClose').onclick = () => $('sheet').hidden = true;
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').hidden = true; });
 
@@ -574,11 +578,12 @@ $('full').onclick = async () => {
     else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); lockLandscape(); }
   } catch { toast('Helskärm stöds inte här. Lägg till sidan på hemskärmen i stället.'); }
 };
-$('menu').onclick = () => {
-  if ($('menu').dataset.armed) { logout(); return; }
-  $('menu').dataset.armed = '1'; toast('Tryck igen för att logga ut');
-  setTimeout(() => delete $('menu').dataset.armed, 2500);
-};
+function menu(open){ $('dropdown').hidden = !open; $('menu').setAttribute('aria-expanded', String(open)); }
+$('menu').onclick = e => { e.stopPropagation(); menu($('dropdown').hidden); };
+document.addEventListener('click', e => { if (!$('dropdown').hidden && !e.target.closest('#dropdown')) menu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { menu(false); $('sheet').hidden = true; } });
+$('mDev').onclick = () => { menu(false); openDevices(); };
+$('mOut').onclick = () => { menu(false); logout(); };
 
 /* Håll skärmen tänd */
 async function keepAwake(){
@@ -589,7 +594,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && lo
 /* ---------- Start ---------- */
 function showSetup(){
   loggedIn = false;
-  $('player').hidden = true; $('clock').hidden = true; $('sheet').hidden = true;
+  $('player').hidden = true; $('clock').hidden = true; $('sheet').hidden = true; $('dropdown').hidden = true;
   $('full').hidden = true; $('menu').hidden = true;
   $('setup').style.display = 'block';
   $('redir').textContent = REDIRECT;
