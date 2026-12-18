@@ -18,6 +18,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border
 button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
 svg{display:block}
 [hidden]{display:none!important}
+button{transition:transform .12s ease,opacity .2s,background-color .2s,color .2s}
+button:active{transform:scale(.9)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -55,22 +57,34 @@ svg{display:block}
   <p style="font-size:14px;margin-top:24px">Kräver Spotify Premium. Inloggningen sparas bara i den här webbläsaren.</p>
 </div></section>
 
+<!-- ============ Bakgrund ============ -->
+<style>
+#backdrop{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#backdrop div{position:absolute;inset:-15%;background:center/cover;filter:blur(70px) saturate(1.4);opacity:0;transition:opacity 1.2s ease;transform:translateZ(0)}
+#backdrop div.show{opacity:var(--bdo,.55)}
+#backdrop::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 30% 50%,transparent 0,rgba(0,0,0,.28) 100%)}
+</style>
+<div id="backdrop"><div></div><div></div></div>
+
 <!-- ============ Spelare ============ -->
 <style>
 #player{position:fixed;inset:0;display:grid;gap:clamp(16px,4vmin,48px);
   padding:max(env(safe-area-inset-top),clamp(16px,5vmin,48px)) max(env(safe-area-inset-right),clamp(40px,7vw,96px)) max(env(safe-area-inset-bottom),clamp(16px,5vmin,48px)) max(env(safe-area-inset-left),clamp(40px,7vw,96px));
   grid-template-columns:auto minmax(0,1fr);align-items:center;transform:translate(var(--dx),var(--dy));transition:transform 3s ease,opacity .4s;touch-action:pan-y}
 #player[hidden],#clock[hidden]{display:none}
-#art{height:min(78vh,52vw);aspect-ratio:1;border-radius:10px;background:rgba(255,255,255,.08) center/cover;box-shadow:0 18px 60px rgba(0,0,0,.45);transition:transform .25s ease}
-#info{display:flex;flex-direction:column;align-items:center;text-align:center;gap:clamp(8px,2.2vmin,24px)}
+#art{height:min(78vh,52vw);aspect-ratio:1;border-radius:12px;background:rgba(255,255,255,.08) center/cover;box-shadow:0 2px 6px rgba(0,0,0,.25),0 24px 70px rgba(0,0,0,.5);transition:transform .25s ease}
+#info{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:clamp(8px,2.2vmin,24px)}
 #info>*{width:100%;max-width:620px}
-#title{font-weight:800;font-size:clamp(30px,9vmin,64px);line-height:1.05;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#title{font-weight:800;letter-spacing:-.015em;text-shadow:0 2px 24px rgba(0,0,0,.25);font-size:clamp(30px,9vmin,64px);line-height:1.05;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #artist{font-size:clamp(19px,5.2vmin,42px);color:var(--soft);margin:.15em 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #upnext{font-size:clamp(13px,3.2vmin,18px);color:var(--soft);margin:.4em 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
 #upnext:empty{display:none}
 #bar{height:32px;display:flex;align-items:center;cursor:pointer;touch-action:none}
-#bar div{height:6px;width:100%;background:var(--line);border-radius:3px;overflow:hidden}
-#fill{height:100%;width:0;background:#fff;border-radius:3px}
+#bar>div{height:6px;width:100%;background:var(--line);border-radius:3px;transition:height .15s}
+#fill{height:100%;width:0;background:#fff;border-radius:3px;position:relative}
+#fill::after{content:"";position:absolute;right:-7px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transform:scale(0);transition:transform .15s}
+#bar:hover>div,#bar.drag>div{height:8px}
+#bar:hover #fill::after,#bar.drag #fill::after{transform:scale(1)}
 #times{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin-top:-8px;font-variant-numeric:tabular-nums}
 #ctrl{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #ctrl button{width:clamp(60px,14vmin,100px);height:clamp(60px,14vmin,100px)}
@@ -82,6 +96,9 @@ svg{display:block}
 #like.on{color:var(--green)}
 #like.on svg{fill:currentColor}
 #like[disabled]{opacity:.3}
+@keyframes pop{40%{transform:scale(1.3)}100%{transform:scale(1)}}
+#like.pop svg{animation:pop .35s ease}
+#play{box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #bottom{display:flex;align-items:center;gap:6px}
 #bottom svg{width:26px;height:26px;fill:var(--soft)}
 #mute{width:48px;height:48px;flex:none}
@@ -92,7 +109,12 @@ svg{display:block}
 #shuffle.smart::after{content:"";position:absolute;top:22%;right:22%;width:7px;height:7px;border-radius:50%;background:var(--green)}
 #shuffle{position:relative}
 .blocked{opacity:.3}
-#volume{width:100%;accent-color:#fff;height:32px}
+#volume{width:100%;height:32px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;--v:50%}
+#volume::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#fff var(--v),var(--line) var(--v))}
+#volume::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#fff var(--v),var(--line) var(--v))}
+#volume::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#volume::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
+#volume:disabled{opacity:.35}
 .corner{position:fixed;top:max(env(safe-area-inset-top),10px);width:44px;height:44px;opacity:.35;z-index:5}
 .corner svg{width:22px;height:22px;fill:#fff}
 #menu{right:max(env(safe-area-inset-right),10px)}
@@ -209,7 +231,7 @@ const VOL_OFF = '<path d="M3 9h4l5-5v16l-5-5H3zm13.6-.4l1.4-1.4 2.4 2.4 2.4-2.4 
 
 function toast(t){ const m = $('msg'); m.textContent = t; m.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => m.classList.remove('show'), 2600); }
 function fmt(ms){ ms = Math.max(0, ms | 0); const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-function volIcon(v){ $('volIcon').innerHTML = +v === 0 ? VOL_OFF : VOL_ON; $('mute').classList.toggle('off', +v === 0); }
+function volIcon(v){ $('volume').style.setProperty('--v', v + '%'); $('volIcon').innerHTML = +v === 0 ? VOL_OFF : VOL_ON; $('mute').classList.toggle('off', +v === 0); }
 
 /* ---------- PKCE-inloggning ---------- */
 function rand(n){ const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'[b % 66]).join(''); }
@@ -337,6 +359,7 @@ $('like').onclick = async () => {
   if (!uri) return;
   const want = !liked;
   liked = want; renderLike();
+  if (want) { $('like').classList.remove('pop'); void $('like').offsetWidth; $('like').classList.add('pop'); }
   try {
     await api(want ? 'PUT' : 'DELETE', '/me/library?uris=' + encodeURIComponent(uri));
     toast(want ? 'Sparad i Gillade låtar' : 'Borttagen från Gillade låtar');
@@ -369,13 +392,16 @@ function render(){
   $('bar').classList.toggle('blocked', !!dis.seeking);
   $('clockHint').textContent = state?.device ? 'Fortsätt på ' + state.device.name : '';
   renderLike();
-  if (!it) { lastArt = ''; setBg(null); return; }
+  if (!it) { if (lastArt) swapBackdrop(''); lastArt = ''; setBg(null); return; }
   $('title').textContent = it.name;
   $('artist').textContent = it.artists ? it.artists.map(a => a.name).join(', ') : (it.show?.name || '');
   const img = (it.album?.images || it.images || [])[0]?.url || '';
   if (img !== lastArt) {
     lastArt = img;
-    $('art').style.backgroundImage = img ? 'url("' + img.replace(/"/g, '%22') + '")' : '';
+    const css = img ? 'url("' + img.replace(/"/g, '%22') + '")' : '';
+    $('art').style.backgroundImage = css;
+    $('art').animate?.([{ opacity: .2, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+    swapBackdrop(css);
     setBg(img);
   }
   if (state.device && document.activeElement !== $('volume') && !volTimer) {
@@ -408,6 +434,16 @@ function tickClock(){
 }
 setInterval(() => { if (clockShowing()) tickClock(); }, 1000);
 
+/* Suddigt omslag i bakgrunden, tonar mellan två lager */
+let bdi = 0;
+function swapBackdrop(css){
+  const L = $('backdrop').children;
+  const nxt = L[bdi ^ 1], cur = L[bdi];
+  if (css) { nxt.style.backgroundImage = css; nxt.classList.add('show'); }
+  cur.classList.remove('show');
+  bdi ^= 1;
+}
+
 /* Bakgrundsfärg från skivomslaget */
 function setBg(url){
   if (!url) { document.body.style.backgroundColor = ''; return; }
@@ -429,6 +465,7 @@ function setBg(url){
       const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       // Håll ljusstyrkan mellan MIN och MAX så att texten syns och sidan inte blir kolsvart
       const MIN = 42, MAX = 70;
+      document.documentElement.style.setProperty('--bdo', lum < MIN ? '.28' : '.55');  // mörka omslag får svagare suddlager
       if (lum > MAX) { const k = MAX / lum; r *= k; g *= k; b *= k; }
       else if (lum < MIN) {
         const k = lum > 4 ? Math.min(MIN / lum, 2.2) : 1;   // förstärk färgen lite
@@ -496,7 +533,7 @@ function seekFrom(ev){
 }
 $('bar').addEventListener('pointerdown', ev => {
   if (!state?.item) return;
-  dragging = true; $('bar').setPointerCapture(ev.pointerId);
+  dragging = true; $('bar').classList.add('drag'); $('bar').setPointerCapture(ev.pointerId);
   const f = seekFrom(ev); $('fill').style.width = f * 100 + '%'; $('cur').textContent = fmt(f * state.item.duration_ms);
 });
 $('bar').addEventListener('pointermove', ev => {
@@ -505,7 +542,7 @@ $('bar').addEventListener('pointermove', ev => {
 });
 $('bar').addEventListener('pointerup', ev => {
   if (!dragging) return;
-  dragging = false;
+  dragging = false; $('bar').classList.remove('drag');
   const ms = Math.round(seekFrom(ev) * state.item.duration_ms);
   act('PUT', '/me/player/seek?position_ms=' + ms, () => { state.progress_ms = ms; fetchedAt = Date.now(); });
 });
