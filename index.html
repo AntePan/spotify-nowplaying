@@ -89,6 +89,10 @@ svg{display:block}
 #mute.off svg{fill:#fff}
 #shuffle{margin-right:-12px}
 #shuffle.on svg{fill:var(--green)}
+#shuffle.smart svg{fill:var(--green)}
+#shuffle.smart::after{content:"";position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--green)}
+#shuffle{position:relative}
+.blocked{opacity:.3}
 #volume{width:100%;accent-color:#fff;height:32px}
 .corner{position:fixed;top:max(env(safe-area-inset-top),10px);width:44px;height:44px;opacity:.35;z-index:5}
 .corner svg{width:22px;height:22px;fill:#fff}
@@ -264,6 +268,7 @@ async function api(method, path, body, retry = true){
   if (!r.ok) {
     const m = j?.error?.message || ('HTTP ' + r.status);
     if (r.status === 403 && /scope/i.test(m)) { logout('Nya funktioner kräver att du loggar in igen.'); throw new Error('auth'); }
+    if (r.status === 403 && /restriction/i.test(m)) throw new Error('Det går inte för det som spelas just nu.');
     if (r.status === 403) throw new Error(/premium/i.test(m) ? 'Spotify Premium krävs.' : 'Spotify tillät inte det: ' + m);
     if (r.status === 404) throw Object.assign(new Error('Ingen aktiv enhet.'), { noDevice: true });
     throw new Error(m);
@@ -350,7 +355,13 @@ function render(){
   const it = state?.item;
   const playing = !!state?.is_playing;
   $$('.playIcon').forEach(s => s.innerHTML = playing ? PAUSE : PLAY);
-  $('shuffle').classList.toggle('on', !!state?.shuffle_state);
+  const dis = state?.actions?.disallows || {};
+  $('shuffle').classList.toggle('on', !!state?.shuffle_state && !state?.smart_shuffle);
+  $('shuffle').classList.toggle('smart', !!state?.smart_shuffle);
+  $('shuffle').classList.toggle('blocked', !!dis.toggling_shuffle && !state?.smart_shuffle);
+  $('next').classList.toggle('blocked', !!dis.skipping_next);
+  $('prev').classList.toggle('blocked', !!dis.skipping_prev);
+  $('bar').classList.toggle('blocked', !!dis.seeking);
   $('clockHint').textContent = state?.device ? 'Fortsätt på ' + state.device.name : '';
   renderLike();
   if (!it) { lastArt = ''; setBg(null); return; }
@@ -444,7 +455,10 @@ function flash(dir){
 $('play').onclick = togglePlay;
 $('next').onclick = next;
 $('prev').onclick = prev;
-$('shuffle').onclick = () => { const s = !state?.shuffle_state; act('PUT', '/me/player/shuffle?state=' + s, () => { if (state) state.shuffle_state = s; }); };
+$('shuffle').onclick = () => {
+  if (state?.smart_shuffle) { toast('Smart blandning är på. Stäng av den i Spotify-appen för att styra blandning här.'); return; }
+  if (state?.actions?.disallows?.toggling_shuffle) { toast('Blanda går inte att ändra för det som spelas nu (t.ex. DJ, radio eller podd).'); return; }
+  const s = !state?.shuffle_state; act('PUT', '/me/player/shuffle?state=' + s, () => { if (state) state.shuffle_state = s; }); };
 $('volume').oninput = e => {
   clearTimeout(volTimer);
   const v = e.target.value;
