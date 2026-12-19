@@ -237,9 +237,14 @@ body.bare #below{display:none}
 </div></div>
 
 <style>
-#blank{position:fixed;inset:-80px;background:#000;z-index:30;cursor:none}
+#blank{position:fixed;inset:-80px;background:#000;z-index:30;cursor:none;touch-action:none}
+#clock{touch-action:none}
+#swipeFx{position:fixed;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;z-index:31;pointer-events:none;opacity:0;fill:#fff}
+#swipeFx.show{animation:swfx .7s ease}
+@keyframes swfx{0%{opacity:0;transform:scale(.8)}25%{opacity:.22;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
 </style>
 <div id="blank" hidden title="Tryck för att tända"></div>
+<svg id="swipeFx" viewBox="0 0 24 24" aria-hidden="true"></svg>
 
 <button class="corner" id="full" aria-label="Helskärm"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
 <button class="corner" id="menu" aria-label="Meny" aria-expanded="false" aria-controls="dropdown"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4z"/></svg></button>
@@ -853,7 +858,32 @@ function wakeScreen(){
   $('blank').hidden = true;
   touch(); keepAwake(); poll();
 }
-$('blank').onclick = wakeScreen;
+$('blank').onclick = () => { if (!swallowClick()) wakeScreen(); };
+
+/* Svep för att byta låt även på klockan och den släckta skärmen */
+let swipedAt = 0;
+function swallowClick(){ return Date.now() - swipedAt < 400; }
+const FX_NEXT = '<path d="M16 5h2v14h-2zM4 5v14l11-7z"/>', FX_PREV = '<path d="M6 5h2v14H6zM20 5v14L9 12z"/>';
+function swipeFx(dir){
+  const f = $('swipeFx'); f.innerHTML = dir < 0 ? FX_NEXT : FX_PREV;
+  f.classList.remove('show'); void f.getBoundingClientRect(); f.classList.add('show');
+}
+function swipeable(el){
+  let sx = 0, sy = 0, st = 0, on = false;
+  el.addEventListener('pointerdown', e => { on = true; sx = e.clientX; sy = e.clientY; st = Date.now(); });
+  el.addEventListener('pointercancel', () => on = false);
+  el.addEventListener('pointerup', e => {
+    if (!on) return; on = false;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - st < 800) {
+      swipedAt = Date.now();
+      if (!state?.item) { toast('Ingenting spelas'); return; }
+      dx < 0 ? next() : prev();
+      swipeFx(dx);
+    }
+  });
+}
+swipeable($('blank'));
 $('mBlank').onclick = e => { e.stopPropagation(); blankScreen(); };
 setInterval(() => {
   const sec = +store.get('blank_auto') || 0;
@@ -868,7 +898,9 @@ setInterval(() => {
   if (!$('sheet').hidden || !$('dropdown').hidden || dragging) return;
   if (Date.now() - lastTouch > sec * 1000) showClockNow();
 }, 1000);
+swipeable($('clock'));
 $('clock').onclick = () => {
+  if (swallowClick()) return;
   if (Date.now() - clockShownAt < 700) return;   // ignorera "spöktryck" direkt efter att klockan visats
   clockForced = false; touch();
   wakeUntil = Date.now() + 30000;                  // utan musik: tillbaka till klockan efter 30 s
