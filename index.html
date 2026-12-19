@@ -282,7 +282,7 @@ body.night.night-red #date+#weather::before{background:rgba(194,50,31,.35)!impor
 .opt[aria-checked=true] .switch::after{transform:translateX(18px)}
 #devList .seg{display:flex;gap:6px;padding:4px 14px 8px;flex-wrap:wrap}
 #devList .seg{flex-wrap:nowrap}
-#devList .seg button{width:auto;min-height:44px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.1);font-weight:600;justify-content:center;flex:1 1 0;white-space:nowrap;font-size:15px}
+#devList .seg button{width:auto;min-height:44px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.1);font-weight:600;justify-content:center;flex:1 1 auto;white-space:nowrap;font-size:15px}
 #devList .seg button[aria-pressed=true]{background:var(--green);color:#000}
 #devList .small{font-size:14px;margin:2px 14px 6px;color:var(--soft)}
 #devList .group{background:rgba(255,255,255,.05);border-radius:14px;padding:6px 0 6px;margin-top:16px}
@@ -305,6 +305,43 @@ body.night.night-red #date+#weather::before{background:rgba(194,50,31,.35)!impor
 #swipeFx.show{animation:swfx .7s ease}
 @keyframes swfx{0%{opacity:0;transform:scale(.8)}25%{opacity:.22;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
 </style>
+<style>
+#minView{position:fixed;inset:-20px;z-index:6;overflow:hidden;background:#000;display:grid;place-items:center;cursor:pointer;touch-action:none;--S:min(78vh,46vw)}
+#minView>*{grid-area:1/1}
+.mv-bg{position:absolute;inset:0}
+.mv-stage{position:relative;display:grid;place-items:center;transform:translate(var(--dx),var(--dy));transition:transform 3s ease}
+.mv-art{width:var(--S);height:var(--S);background:var(--img) center/cover no-repeat;position:relative;z-index:2}
+.mv-disc,.mv-glow{display:none}
+/* Vinyl */
+#minView.vinyl{--S:min(76vh,44vw)}
+#minView.vinyl .mv-bg{background:radial-gradient(circle at 50% 50%,#151515,#000 70%)}
+#minView.vinyl .mv-stage{transform:translate(calc(var(--S) * -.24 + var(--dx)),var(--dy))}
+#minView.vinyl .mv-art{border-radius:4px;box-shadow:0 20px 50px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.05)}
+#minView.vinyl .mv-disc{display:block;position:absolute;width:calc(var(--S) * .96);height:calc(var(--S) * .96);border-radius:50%;z-index:1;left:50%;top:50%;margin:calc(var(--S) * -.48) 0 0 calc(var(--S) * -.48);transform:translateX(calc(var(--S) * .5));transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+#minView.vinyl .mv-disc i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#000 0 1.5%,transparent 1.6%),radial-gradient(circle,var(--img-c,#333) 0 17%,transparent 17.3%),repeating-radial-gradient(circle,#111 0 1.1px,#1b1b1b 1.3px 2.4px),#111;box-shadow:0 10px 40px rgba(0,0,0,.8);animation:spin 1.8s linear infinite}
+#minView.vinyl .mv-disc i::before{content:"";position:absolute;inset:32.7%;border-radius:50%;background:var(--img) center/cover;opacity:.95}
+#minView.vinyl .mv-disc i::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent 0 10%,rgba(255,255,255,.07) 14%,transparent 20% 60%,rgba(255,255,255,.05) 64%,transparent 70%)}
+#minView.vinyl .mv-disc b{position:absolute;inset:49%;border-radius:50%;background:#000;z-index:2}
+#minView.paused .mv-disc i{animation-play-state:paused}
+#minView.swap .mv-disc{transform:translateX(0);transition:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Glöd */
+#minView.glow{--S:min(74vh,60vw)}
+#minView.glow .mv-glow{display:block;position:absolute;width:var(--S);height:var(--S);background:var(--img) center/cover;filter:blur(calc(var(--S) * .12)) saturate(1.8) brightness(1.15);opacity:.85;transform:scale(1.18);animation:breathe 9s ease-in-out infinite alternate;z-index:1}
+#minView.glow .mv-art{border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+@keyframes breathe{to{transform:scale(1.32);opacity:.65}}
+/* Tavla */
+#minView.frame{--S:min(62vh,52vw)}
+#minView.frame .mv-bg{background:radial-gradient(ellipse 60% 75% at 50% -8%,rgba(255,240,215,.22),transparent 70%),linear-gradient(#1c1b19,#121110 75%,#0b0a09)}
+#minView.frame .mv-art{box-sizing:content-box;padding:calc(var(--S) * .11);background:var(--img) center/cover no-repeat content-box,#efebe3;border:calc(var(--S) * .035) solid #0c0c0c;box-shadow:inset 0 0 calc(var(--S) * .03) rgba(0,0,0,.35),0 calc(var(--S) * .06) calc(var(--S) * .12) rgba(0,0,0,.65),0 2px 4px rgba(0,0,0,.5)}
+/* Cover Flow */
+#minView.flow{--S:min(56vh,48vw)}
+#minView.flow .mv-bg{background:linear-gradient(#000 58%,#0b0b0b 80%,#000)}
+#minView.flow .mv-stage{transform:translate(var(--dx),calc(var(--S) * -.2 + var(--dy)))}
+#minView.flow .mv-art{transform:perspective(calc(var(--S) * 3)) rotateY(-22deg);-webkit-box-reflect:below 2px linear-gradient(transparent 64%,rgba(255,255,255,.24));animation:sway 26s ease-in-out infinite alternate}
+@keyframes sway{to{transform:perspective(calc(var(--S) * 3)) rotateY(18deg)}}
+</style>
+<div id="minView" hidden title="Tryck för att visa spelaren"><div class="mv-bg"></div><div class="mv-stage"><div class="mv-disc"><i></i><b></b></div><div class="mv-glow"></div><div class="mv-art"></div></div></div>
 <div id="nightVeil"></div>
 <div id="blank" hidden title="Tryck för att tända"></div>
 <div id="fxText"></div>
@@ -507,6 +544,7 @@ function render(){
   const playing = !!state?.is_playing;
   $$('.playIcon').forEach(s => s.innerHTML = playing ? PAUSE : PLAY);
   const dis = state?.actions?.disallows || {};
+  $('minView').classList.toggle('paused', !playing);
   $('shuffle').classList.toggle('on', !!state?.shuffle_state && !state?.smart_shuffle);
   $('shuffle').classList.toggle('smart', !!state?.smart_shuffle);
   $('shuffle').classList.toggle('blocked', !!dis.toggling_shuffle && !state?.smart_shuffle);
@@ -537,6 +575,8 @@ function render(){
     $('art').style.backgroundImage = css;
     $('art').animate?.([{ opacity: .2, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
     swapBackdrop(css);
+    $('minView').style.setProperty('--img', css || 'none');
+    if (!$('minView').hidden) { const mv = $('minView'); mv.classList.add('swap'); void mv.offsetWidth; requestAnimationFrame(() => mv.classList.remove('swap')); }
     setBg(img);
   }
   if (state.device && document.activeElement !== $('volume') && !volTimer) {
@@ -834,8 +874,15 @@ $('bar').addEventListener('pointerup', ev => {
 /* ---------- Minimalt läge ---------- */
 let minimal = false, saverMin = false, peekTimer = null;
 store.set('minimal', null);   // fast minimalt läge finns inte längre, bara som skärmsläckare
+const MIN_STYLES = [['std', 'Albumomslag'], ['vinyl', 'Vinyl'], ['glow', 'Glöd'], ['frame', 'Tavla'], ['flow', '3D']];
+function minStyle(){ const v = store.get('min_style'); return MIN_STYLES.some(([k]) => k === v) ? v : 'std'; }
 function applyMinimal(){
-  document.body.classList.toggle('minimal', minimal || saverMin);
+  const ms = minStyle(), view = saverMin && ms !== 'std';
+  const mv = $('minView');
+  mv.className = view ? ms : '';
+  mv.classList.toggle('paused', !state?.is_playing);
+  mv.hidden = !view;
+  document.body.classList.toggle('minimal', (minimal || saverMin) && !view);
   document.body.classList.remove('peek');
 }
 function peek(){ document.body.classList.add('peek'); peekKeep(); }
@@ -1047,6 +1094,8 @@ function openClockSettings(){
     row('Starta skärmsläckaren nu', 'Samma som månknappen uppe i hörnet', () => { $('sheet').hidden = true; startSaver(); }, 'play1'),
     h('Visa'),
     seg(saverType(), SAVER_TYPES, v => { store.set('saver_type', v); }),
+    h('Stil för Minimalt'),
+    seg(minStyle(), MIN_STYLES, v => { store.set('min_style', v === 'std' ? null : v); if (saverMin) applyMinimal(); }),
     h('Starta när skärmen inte rörts på'),
     seg(saverAfter(), SAVER_TIMES, v => store.set('saver_after', v ? String(v) : null)),
     small('Gäller även när musik spelas. Tryck för att väcka, svep för att byta låt.'));
@@ -1201,6 +1250,8 @@ function swipeable(el){
   });
 }
 swipeable($('blank'));
+swipeable($('minView'));
+$('minView').onclick = () => { if (swallowClick()) return; saverMin = false; applyMinimal(); touch(); };
 function startSaver(){
   menu(false); $('sheet').hidden = true;
   const t = saverType();
