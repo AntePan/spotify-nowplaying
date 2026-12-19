@@ -135,8 +135,7 @@ body.clockmode .corner,body.clockmode #dropdown{display:none}
 /* Minimalt läge: bara omslaget tills man trycker */
 body.minimal:not(.peek) #player{grid-template-columns:minmax(0,1fr);justify-items:center}
 body.minimal:not(.peek) #info{display:none}
-body.minimal:not(.peek) #art{position:fixed;top:-6px;bottom:-6px;left:50%;height:auto;width:auto;aspect-ratio:1;transform:translateX(-50%);border-radius:0;box-shadow:0 0 90px rgba(0,0,0,.55)}
-body.minimal:not(.peek) #backdrop div.show{opacity:.9}
+body.minimal:not(.peek) #art{height:min(86vh,86vw)}
 body.minimal:not(.peek) .corner{opacity:0;pointer-events:none}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 body.minimal.peek #info{animation:fadein .3s ease}
