@@ -314,11 +314,14 @@ body.night.night-red #date+#weather::before{background:rgba(194,50,31,.35)!impor
 .mv-disc,.mv-glow{display:none}
 /* Vinyl */
 #minView.vinyl{--S:min(76vh,44vw)}
-#minView.vinyl .mv-bg{background:radial-gradient(circle at 50% 50%,#151515,#000 70%)}
+#minView.vinyl{background:transparent}
+#minView.vinyl .mv-bg{display:none}
+body.mview #player{visibility:hidden}
+body.mview .corner{opacity:0;pointer-events:none}
 #minView.vinyl .mv-stage{transform:translate(calc(var(--S) * -.24 + var(--dx)),var(--dy))}
 #minView.vinyl .mv-art{border-radius:4px;box-shadow:0 20px 50px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.05)}
 #minView.vinyl .mv-disc{display:block;position:absolute;width:calc(var(--S) * .96);height:calc(var(--S) * .96);border-radius:50%;z-index:1;left:50%;top:50%;margin:calc(var(--S) * -.48) 0 0 calc(var(--S) * -.48);transform:translateX(calc(var(--S) * .5));transition:transform .9s cubic-bezier(.2,.8,.2,1)}
-#minView.vinyl .mv-disc i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#000 0 1.5%,transparent 1.6%),radial-gradient(circle,var(--img-c,#333) 0 17%,transparent 17.3%),repeating-radial-gradient(circle,#111 0 1.1px,#1b1b1b 1.3px 2.4px),#111;box-shadow:0 10px 40px rgba(0,0,0,.8);animation:spin 1.8s linear infinite}
+#minView.vinyl .mv-disc i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#000 0 1.5%,transparent 1.6%),radial-gradient(circle,var(--img-c,#333) 0 17%,transparent 17.3%),repeating-radial-gradient(circle,#111 0 1.1px,#1b1b1b 1.3px 2.4px),#111;box-shadow:0 10px 40px rgba(0,0,0,.8);animation:spin 8s linear infinite}
 #minView.vinyl .mv-disc i::before{content:"";position:absolute;inset:32.7%;border-radius:50%;background:var(--img) center/cover;opacity:.95}
 #minView.vinyl .mv-disc i::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent 0 10%,rgba(255,255,255,.07) 14%,transparent 20% 60%,rgba(255,255,255,.05) 64%,transparent 70%)}
 #minView.vinyl .mv-disc b{position:absolute;inset:49%;border-radius:50%;background:#000;z-index:2}
@@ -882,6 +885,7 @@ function applyMinimal(){
   mv.className = view ? ms : '';
   mv.classList.toggle('paused', !state?.is_playing);
   mv.hidden = !view;
+  document.body.classList.toggle('mview', view);
   document.body.classList.toggle('minimal', (minimal || saverMin) && !view);
   document.body.classList.remove('peek');
 }
