@@ -129,6 +129,7 @@ body.clockmode .corner,body.clockmode #dropdown{display:none}
 #dropdown button:hover{background:rgba(255,255,255,.08)}
 #dropdown svg{width:22px;height:22px;fill:var(--soft);flex:none}
 #full{right:calc(max(env(safe-area-inset-right),10px) + 46px)}
+#saverBtn{right:calc(max(env(safe-area-inset-right),10px) + 92px)}
 /* Minimalt läge: bara omslaget tills man trycker */
 body.minimal:not(.peek) #player{grid-template-columns:minmax(0,1fr);justify-items:center}
 body.minimal:not(.peek) #info{display:none}
@@ -226,7 +227,8 @@ body.bare #below{display:none}
 .opt[aria-checked=true] .switch{background:var(--green)}
 .opt[aria-checked=true] .switch::after{transform:translateX(18px)}
 #devList .seg{display:flex;gap:6px;padding:4px 14px 8px;flex-wrap:wrap}
-#devList .seg button{width:auto;min-height:44px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.1);font-weight:600;justify-content:center;flex:1 0 auto}
+#devList .seg{flex-wrap:nowrap}
+#devList .seg button{width:auto;min-height:44px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.1);font-weight:600;justify-content:center;flex:1 1 0;white-space:nowrap;font-size:15px}
 #devList .seg button[aria-pressed=true]{background:var(--green);color:#000}
 #devList h3{font-size:13px;font-weight:600;color:var(--soft);margin:14px 14px 4px;letter-spacing:.02em}
 #devList .pill{width:auto;min-height:48px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.12);font-weight:600;justify-content:center}
@@ -246,14 +248,12 @@ body.bare #below{display:none}
 <div id="blank" hidden title="Tryck för att tända"></div>
 <svg id="swipeFx" viewBox="0 0 24 24" aria-hidden="true"></svg>
 
+<button class="corner" id="saverBtn" aria-label="Starta skärmsläckaren"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z"/></svg></button>
 <button class="corner" id="full" aria-label="Helskärm"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
 <button class="corner" id="menu" aria-label="Meny" aria-expanded="false" aria-controls="dropdown"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4z"/></svg></button>
 
 <div id="dropdown" hidden>
   <button id="mDev"><svg viewBox="0 0 24 24"><path d="M3 5h12v9H3zm-2 11h16v2H1zM18 6h5v13h-5zm2.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm0-6a1 1 0 100 2 1 1 0 000-2z"/></svg>Byt enhet</button>
-  <button id="mClock"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 110 20 10 10 0 010-20zm0 2a8 8 0 100 16 8 8 0 000-16zm1 3v4.6l3.2 3.2-1.4 1.4L11 12.4V7z"/></svg>Visa klocka</button>
-  <button id="mBlank"><svg viewBox="0 0 24 24"><path d="M11 2h2v10h-2zm-4.2 3.4l1.4 1.4A6.5 6.5 0 1015.8 6.8l1.4-1.4A8.5 8.5 0 116.8 5.4z"/></svg>Släck skärmen</button>
-  <button id="mMin"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zm2 2v12h12V6z"/></svg><span id="mMinTxt">Minimalt läge</span></button>
   <button id="mWx"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v10h12V7zm2 2h3v6H8zm5 0h3v6h-3z"/></svg>Skärminställningar…</button>
   <button id="mOut"><svg viewBox="0 0 24 24"><path d="M10 3h9a2 2 0 012 2v14a2 2 0 01-2 2h-9v-2h9V5h-9zm1.6 4.4L13 6l6 6-6 6-1.4-1.4 3.6-3.6H3v-2h12.2z"/></svg>Logga ut</button>
 </div>
@@ -628,6 +628,7 @@ $('bar').addEventListener('pointerup', ev => {
     const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st;
     const tap = Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 400;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 800) { dx < 0 ? next() : prev(); }
+    else if (tap && saverMin) { saverMin = false; applyMinimal(); }
     else if (tap && minimal && !document.body.classList.contains('peek')) peek();
     else if (tap && e.target.closest('#art')) togglePlay();
   });
@@ -635,11 +636,11 @@ $('bar').addEventListener('pointerup', ev => {
 }
 
 /* ---------- Minimalt läge ---------- */
-let minimal = store.get('minimal') === '1', peekTimer = null;
+let minimal = false, saverMin = false, peekTimer = null;
+store.set('minimal', null);   // fast minimalt läge finns inte längre, bara som skärmsläckare
 function applyMinimal(){
-  document.body.classList.toggle('minimal', minimal);
+  document.body.classList.toggle('minimal', minimal || saverMin);
   document.body.classList.remove('peek');
-  $('mMinTxt').textContent = minimal ? 'Visa alltid kontroller' : 'Minimalt läge';
 }
 function peek(){ document.body.classList.add('peek'); peekKeep(); }
 function peekKeep(){
@@ -651,7 +652,6 @@ function peekKeep(){
   }, 6000);
 }
 document.addEventListener('pointerdown', () => { if (document.body.classList.contains('peek')) peekKeep(); }, true);
-$('mMin').onclick = () => { menu(false); minimal = !minimal; store.set('minimal', minimal ? '1' : null); applyMinimal(); toast(minimal ? 'Minimalt läge på. Tryck på skärmen för kontroller.' : 'Minimalt läge av'); };
 applyMinimal();
 
 /* ---------- Mer av artisten ---------- */
@@ -763,7 +763,7 @@ function setPlace(p){ store.set('wx', p ? JSON.stringify(p) : null); loadWeather
 function openClockSettings(){
   openSheet('Skärminställningar');
   const list = $('devList');
-  list.replaceChildren(row('Visa klockan nu', 'Tryck på klockan för att komma tillbaka', showClockNow, 'play1'),
+  list.replaceChildren(row('Starta skärmsläckaren nu', 'Samma som månknappen uppe i hörnet', () => { $('sheet').hidden = true; startSaver(); }, 'play1'),
     Object.assign(document.createElement('h3'), { textContent: 'Visa under klockan' }));
   for (const k of Object.keys(CLK)) {
     const b = document.createElement('button');
@@ -776,20 +776,23 @@ function openClockSettings(){
   list.append(Object.assign(document.createElement('h3'), { textContent: 'Väder' }));
   const p = wxPlace();
   list.append(row(p ? 'Väderort: ' + p.name : 'Välj väderort', p ? 'Tryck för att byta' : 'Sök ort eller använd din position', openWeather));
-  const seg = (key, opts) => {
+  const seg = (cur, opts, set) => {
     const box = document.createElement('div'); box.className = 'seg';
-    const cur = +store.get(key) || 0;
-    for (const [sec, label] of opts) {
+    for (const [val, label] of opts) {
       const b = Object.assign(document.createElement('button'), { textContent: label });
-      b.setAttribute('aria-pressed', String(cur === sec));
-      b.onclick = () => { store.set(key, sec ? String(sec) : null); box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); touch(); };
+      b.setAttribute('aria-pressed', String(cur === val));
+      b.onclick = () => { set(val); box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); touch(); };
       box.append(b);
     }
     return box;
   };
   const small = t => Object.assign(document.createElement('p'), { textContent: t, style: 'font-size:14px;margin:0 14px' });
-  list.append(Object.assign(document.createElement('h3'), { textContent: 'Tillbaka till klockan när skärmen inte rörs' }), seg('clk_auto', AUTO), small('Gäller även när musik spelas.'));
-  list.append(Object.assign(document.createElement('h3'), { textContent: 'Släck skärmen när den inte rörs' }), seg('blank_auto', BLANK), small('Skärmen blir helt svart. Tryck var som helst för att tända den igen.'));
+  list.append(
+    Object.assign(document.createElement('h3'), { textContent: 'Skärmsläckare' }),
+    seg(saverType(), SAVER_TYPES, v => store.set('saver_type', v)),
+    Object.assign(document.createElement('h3'), { textContent: 'Starta när skärmen inte rörts på' }),
+    seg(saverAfter(), SAVER_TIMES, v => store.set('saver_after', v ? String(v) : null)),
+    small('Gäller även när musik spelas. Tryck för att väcka, svep för att byta låt.'));
 }
 function openWeather(){
   openSheet('Väderort');
@@ -826,14 +829,24 @@ function openWeather(){
   };
   setTimeout(() => inp.focus(), 50);
 }
-$('mClock').onclick = e => { e.stopPropagation(); showClockNow(); };
 $('mWx').onclick = () => { menu(false); openClockSettings(); };
 applyClockOpts();
 
 /* Klockan: tryck var som helst för att visa spelaren */
 let wakeUntil = 0, clockForced = false, clockShownAt = 0, lastTouch = Date.now();
-const AUTO = [[0, 'Av'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']];
-function autoSec(){ return +store.get('clk_auto') || 0; }
+const SAVER_TYPES = [['clock', 'Klocka'], ['minimal', 'Minimalt'], ['blank', 'Släckt skärm']];
+const SAVER_TIMES = [[0, 'Av'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min'], [1800, '30 min']];
+// Flytta över gamla inställningar (två separata timers) till den nya
+(() => {
+  if (store.get('saver_after') == null && (store.get('clk_auto') || store.get('blank_auto'))) {
+    const c = +store.get('clk_auto') || 0, b = +store.get('blank_auto') || 0;
+    store.set('saver_type', c ? 'clock' : 'blank');
+    store.set('saver_after', String(c || b));
+  }
+  store.set('clk_auto', null); store.set('blank_auto', null);
+})();
+function saverType(){ const t = store.get('saver_type'); return t === 'blank' || t === 'minimal' ? t : 'clock'; }
+function saverAfter(){ return +store.get('saver_after') || 0; }
 function touch(){ lastTouch = Date.now(); }
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, touch, true);
 function showClockNow(){
@@ -842,7 +855,6 @@ function showClockNow(){
   render();
 }
 /* ---------- Släckt skärm ---------- */
-const BLANK = [[0, 'Av'], [60, '1 min'], [300, '5 min'], [900, '15 min'], [1800, '30 min']];
 let blanked = false, blankAt = 0;
 function blankScreen(){
   if (blanked) return;
@@ -884,19 +896,27 @@ function swipeable(el){
   });
 }
 swipeable($('blank'));
-$('mBlank').onclick = e => { e.stopPropagation(); blankScreen(); };
-setInterval(() => {
-  const sec = +store.get('blank_auto') || 0;
-  if (!sec || !loggedIn || blanked || !$('sheet').hidden || !$('dropdown').hidden || dragging) return;
-  if (Date.now() - lastTouch > sec * 1000) blankScreen();
-}, 1000);
+function startSaver(){
+  menu(false); $('sheet').hidden = true;
+  const t = saverType();
+  if (t === 'blank') blankScreen();
+  else if (t === 'minimal' && state?.item && !clockShowing()) { saverMin = true; document.body.classList.remove('peek'); applyMinimal(); }
+  else showClockNow();
+}
+$('saverBtn').onclick = e => { e.stopPropagation(); startSaver(); };
 
-// Skärmsläckare: tillbaka till klockan efter vald tid utan tryck
+// Skärmsläckare: klocka, minimalt eller släckt skärm efter vald tid utan tryck
 setInterval(() => {
-  const sec = autoSec();
-  if (!sec || !loggedIn || blanked || clockForced || clockShowing()) return;
+  const sec = saverAfter();
+  if (!sec || !loggedIn || blanked) return;
   if (!$('sheet').hidden || !$('dropdown').hidden || dragging) return;
-  if (Date.now() - lastTouch > sec * 1000) showClockNow();
+  if (Date.now() - lastTouch <= sec * 1000) return;
+  const t = saverType();
+  if (t === 'blank') blankScreen();
+  else if (t === 'minimal' && state?.item && !clockShowing()) {
+    if (!saverMin && (!minimal || document.body.classList.contains('peek'))) { saverMin = true; applyMinimal(); }
+  }
+  else if (!clockShowing()) showClockNow();     // klocka, eller inget att visa i omslagsläget
 }, 1000);
 swipeable($('clock'));
 $('clock').onclick = () => {
