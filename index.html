@@ -175,7 +175,7 @@ body.minimal.peek #info{animation:fadein .3s ease}
 <!-- ============ Klocka ============ -->
 <style>
 #clock{cursor:pointer;position:fixed;inset:-80px;background:#000;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;z-index:3}
-#time,#analog,#songFx{grid-area:2/1}
+#time,#analog,#lcd,#flip,#songFx{grid-area:2/1}
 #time{text-align:center;text-indent:-.02em}
 #below{grid-row:3;align-self:start;display:flex;flex-direction:column;align-items:center;gap:clamp(4px,1.5vmin,14px);padding-top:clamp(12px,4.5vmin,40px)}
 #clock>*{transform:translate(calc(var(--dx) * .7),calc(var(--dy) * .7));transition:transform 3s ease}
@@ -190,16 +190,40 @@ body.bare.clk-sec #time{font-size:clamp(80px,min(60vmin,19vw),600px)}
 #analog{width:min(56vmin,36vw);height:min(56vmin,36vw);color:#e8e8e8;overflow:visible;transition:width .4s,height .4s,opacity .6s}
 body.bare #analog{width:min(88vmin,60vw);height:min(88vmin,60vw)}
 #analog line{stroke:currentColor;stroke-linecap:round}
+/* LCD (sjusegment) */
+#lcd{width:min(72vw,150vmin);height:auto;color:#e8e8e8;overflow:visible;transition:width .4s,opacity .6s}
+body.bare #lcd{width:min(88vw,240vmin)}
+#lcd polygon,#lcd rect{fill:currentColor}
+#lcd .off{opacity:.03}
+/* Flip-klocka */
+#flip{--h:min(52vmin,21vw);display:flex;gap:calc(var(--h) * .07);transition:opacity .6s}
+body.bare #flip{--h:min(80vmin,32vw)}
+body.clk-sec #flip{--h:min(40vmin,17vw)}
+body.bare.clk-sec #flip{--h:min(66vmin,24vw)}
+.fc{position:relative;width:calc(var(--h) * 1.12);height:var(--h);border-radius:calc(var(--h) * .07);perspective:calc(var(--h) * 4)}
+.fc>div{position:absolute;left:0;right:0;height:50%;overflow:hidden;background:#0c0c0c;backface-visibility:hidden}
+.fc .u,.fc .fu{top:0;border-radius:calc(var(--h) * .07) calc(var(--h) * .07) 0 0;background:linear-gradient(#101010,#0c0c0c)}
+.fc .l,.fc .fl{bottom:0;border-radius:0 0 calc(var(--h) * .07) calc(var(--h) * .07)}
+.fc span{position:absolute;left:0;right:0;height:200%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--h) * .68);line-height:1;letter-spacing:-.02em;color:#ececec;font-variant-numeric:tabular-nums}
+.fc .u span,.fc .fu span{top:0}
+.fc .l span,.fc .fl span{bottom:0}
+.fc .fu{transform-origin:50% 100%;z-index:2;display:none}
+.fc .fl{transform-origin:50% 0;z-index:2;display:none;transform:rotateX(90deg)}
+.fc.go .fu{display:block;animation:fu .28s ease-in forwards}
+.fc.go .fl{display:block;animation:fl .28s ease-out .28s forwards}
+@keyframes fu{to{transform:rotateX(-90deg)}}
+@keyframes fl{to{transform:rotateX(0)}}
+.fc::after{content:"";position:absolute;left:0;right:0;top:50%;height:max(2px,calc(var(--h) * .012));margin-top:max(-1px,calc(var(--h) * -.006));background:#000;z-index:3}
 #analog .sec{stroke:#e8584a}
 #time,#below{transition:opacity .6s,font-size .4s ease}
 #songFx{align-self:center;text-align:center;opacity:0;transition:opacity .6s;pointer-events:none;max-width:86vw;z-index:1}
 #songFx b{display:block;font-size:clamp(30px,min(11vmin,6vw),96px);font-weight:800;line-height:1.05;color:#f2f2f2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #songFx span{display:block;font-size:clamp(18px,min(6vmin,3.4vw),48px);color:rgba(255,255,255,.6);margin-top:.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #clock.songfx #songFx{opacity:1}
-#clock.songfx #time,#clock.songfx #analog,#clock.songfx #below{opacity:.1}
+#clock.songfx #time,#clock.songfx #analog,#clock.songfx #lcd,#clock.songfx #flip,#clock.songfx #below{opacity:.1}
 #nightVeil{position:fixed;inset:-80px;background:rgba(14,6,0,.55);pointer-events:none;z-index:7;display:none}
 body.night #nightVeil{display:block}
-body.night.night-red #time,body.night.night-red #analog,body.night.night-red #songFx b{color:#c2321f}
+body.night.night-red #lcd,body.night.night-red .fc span,body.night.night-red #time,body.night.night-red #analog,body.night.night-red #songFx b{color:#c2321f}
 body.night.night-red #analog .sec{stroke:#7a1d12}
 body.night.night-red #below *,body.night.night-red #songFx span{color:rgba(194,50,31,.7)!important}
 body.night.night-red #date+#weather::before{background:rgba(194,50,31,.35)!important}
@@ -222,6 +246,8 @@ body.night.night-red #date+#weather::before{background:rgba(194,50,31,.35)!impor
 </style>
 <section id="clock" hidden title="Tryck för att visa spelaren">
   <div id="time">00:00</div>
+  <svg id="lcd" hidden aria-hidden="true"></svg>
+  <div id="flip" hidden aria-hidden="true"></div>
   <svg id="analog" viewBox="-100 -100 200 200" hidden aria-hidden="true"><g id="ticks"></g><line id="hH" x1="0" y1="0" x2="0" y2="-50" stroke-width="9"/><line id="hM" x1="0" y1="0" x2="0" y2="-78" stroke-width="6"/><line id="hS" class="sec" x1="0" y1="18" x2="0" y2="-86" stroke-width="2.5"/><circle r="6" fill="currentColor"/><circle r="2.5" fill="#000"/></svg>
   <div id="songFx"><b id="songT"></b><span id="songA"></span></div>
   <div id="below">
@@ -547,8 +573,8 @@ function songFx(){
 /* Klocka */
 const timeFmt = new Intl.DateTimeFormat('sv-SE', { hour: '2-digit', minute: '2-digit' });
 const timeFmtS = new Intl.DateTimeFormat('sv-SE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const CLK_STYLES = [['bold', 'Fet'], ['thin', 'Tunn'], ['analog', 'Analog']];
-function clkStyle(){ const v = store.get('clk_style'); return v === 'thin' || v === 'analog' ? v : 'bold'; }
+const CLK_STYLES = [['bold', 'Fet'], ['thin', 'Tunn'], ['lcd', 'LCD'], ['flip', 'Flip'], ['analog', 'Analog']];
+function clkStyle(){ const v = store.get('clk_style'); return CLK_STYLES.some(([k]) => k === v) ? v : 'bold'; }
 function clkSec(){ return store.get('clk_sec') === '1'; }
 { // urtavlans markeringar
   let t = '';
@@ -558,12 +584,62 @@ function clkSec(){ return store.get('clk_sec') === '1'; }
   }
   $('ticks').innerHTML = t;
 }
+/* LCD: egenritade sjusegmentssiffror med svaga "släckta" segment */
+const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+function segPolys(ox){
+  const t = 11, h = t / 2, g = 2.2, L = 6, R = 54, T = 6, M = 50, B = 94;
+  const hz = (y, x0, x1) => `${ox + x0},${y} ${ox + x0 + h},${y - h} ${ox + x1 - h},${y - h} ${ox + x1},${y} ${ox + x1 - h},${y + h} ${ox + x0 + h},${y + h}`;
+  const vt = (x, y0, y1) => `${ox + x},${y0} ${ox + x + h},${y0 + h} ${ox + x + h},${y1 - h} ${ox + x},${y1} ${ox + x - h},${y1 - h} ${ox + x - h},${y0 + h}`;
+  return { a: hz(T, L + g, R - g), g: hz(M, L + g, R - g), d: hz(B, L + g, R - g),
+           f: vt(L, T + g, M - g), b: vt(R, T + g, M - g), e: vt(L, M + g, B - g), c: vt(R, M + g, B - g) };
+}
+let lcdLast = '';
+function renderLcd(t){
+  if (t === lcdLast) return; lcdLast = t;
+  let x = 8, out = '';
+  [...t].forEach((ch, i) => {
+    if (ch === ':') { out += `<rect x="${x + 4}" y="27" width="10" height="10"/><rect x="${x + 1}" y="63" width="10" height="10"/>`; x += 22; return; }
+    const lead = i === 0 && ch === '0';                 // dölj inledande nolla (9:58 i stället för 09:58)
+    const on = lead ? '' : SEG[ch] || '', p = segPolys(x);
+    for (const k of 'abcdefg') out += `<polygon points="${p[k]}"${on.includes(k) ? '' : ' class="off"'}/>`;
+    x += 70;
+  });
+  const w = x + 6;
+  $('lcd').setAttribute('viewBox', `0 0 ${w} 100`);
+  $('lcd').innerHTML = `<g transform="translate(9 0) skewX(-9)">${out}</g>`;
+}
+/* Flip: kort som vänds när siffrorna ändras */
+function renderFlip(t){
+  const parts = t.split(':'), box = $('flip');
+  if (box.children.length !== parts.length) {
+    box.replaceChildren(...parts.map(v => {
+      const c = document.createElement('div'); c.className = 'fc'; c.dataset.v = v;
+      c.innerHTML = '<div class="u"><span></span></div><div class="l"><span></span></div><div class="fu"><span></span></div><div class="fl"><span></span></div>';
+      c.querySelectorAll('span').forEach(s => s.textContent = v);
+      return c;
+    }));
+    return;
+  }
+  parts.forEach((v, i) => {
+    const c = box.children[i], old = c.dataset.v;
+    if (v === old) return;
+    c.dataset.v = v;
+    const [u, l, fu, fl] = c.querySelectorAll('span');
+    u.textContent = v; fu.textContent = old; fl.textContent = v; l.textContent = old;
+    c.classList.remove('go'); void c.offsetWidth; c.classList.add('go');
+    clearTimeout(c._t);
+    c._t = setTimeout(() => { l.textContent = v; c.classList.remove('go'); }, 600);
+  });
+}
 function applyClockStyle(){
   const st = clkStyle(), sec = clkSec();
   document.body.classList.toggle('clk-thin', st === 'thin');
   document.body.classList.toggle('clk-sec', sec && st !== 'analog');
-  $('time').hidden = st === 'analog';
+  $('time').hidden = st === 'analog' || st === 'lcd' || st === 'flip';
   $('analog').toggleAttribute('hidden', st !== 'analog');   // SVG saknar .hidden-egenskapen
+  $('lcd').toggleAttribute('hidden', st !== 'lcd');
+  $('flip').hidden = st !== 'flip';
+  $('flip').replaceChildren(); lcdLast = '';
   $('hS').style.display = sec ? '' : 'none';
   tickClock();
 }
@@ -575,7 +651,13 @@ function tickClock(){
     $('hH').setAttribute('transform', `rotate(${(h + m / 60) * 30})`);
     $('hM').setAttribute('transform', `rotate(${(m + s / 60) * 6})`);
     $('hS').setAttribute('transform', `rotate(${s * 6})`);
-  } else $('time').textContent = (clkSec() ? timeFmtS : timeFmt).format(d);
+  } else {
+    const t = (clkSec() ? timeFmtS : timeFmt).format(d);
+    const st = clkStyle();
+    if (st === 'lcd') renderLcd(t);
+    else if (st === 'flip') renderFlip(t);
+    else $('time').textContent = t;
+  }
   $('date').textContent = dateFmt.format(d);
 }
 setInterval(() => { if (clockShowing()) tickClock(); }, 1000);
