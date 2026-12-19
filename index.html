@@ -236,14 +236,20 @@ body.bare #below{display:none}
   <div id="devList"></div>
 </div></div>
 
+<style>
+#blank{position:fixed;inset:-80px;background:#000;z-index:30;cursor:none}
+</style>
+<div id="blank" hidden title="Tryck för att tända"></div>
+
 <button class="corner" id="full" aria-label="Helskärm"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
 <button class="corner" id="menu" aria-label="Meny" aria-expanded="false" aria-controls="dropdown"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4zm0 6a2 2 0 110-4 2 2 0 010 4z"/></svg></button>
 
 <div id="dropdown" hidden>
   <button id="mDev"><svg viewBox="0 0 24 24"><path d="M3 5h12v9H3zm-2 11h16v2H1zM18 6h5v13h-5zm2.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm0-6a1 1 0 100 2 1 1 0 000-2z"/></svg>Byt enhet</button>
   <button id="mClock"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 110 20 10 10 0 010-20zm0 2a8 8 0 100 16 8 8 0 000-16zm1 3v4.6l3.2 3.2-1.4 1.4L11 12.4V7z"/></svg>Visa klocka</button>
+  <button id="mBlank"><svg viewBox="0 0 24 24"><path d="M11 2h2v10h-2zm-4.2 3.4l1.4 1.4A6.5 6.5 0 1015.8 6.8l1.4-1.4A8.5 8.5 0 116.8 5.4z"/></svg>Släck skärmen</button>
   <button id="mMin"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zm2 2v12h12V6z"/></svg><span id="mMinTxt">Minimalt läge</span></button>
-  <button id="mWx"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v10h12V7zm2 2h3v6H8zm5 0h3v6h-3z"/></svg>Klockskärm…</button>
+  <button id="mWx"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v10h12V7zm2 2h3v6H8zm5 0h3v6h-3z"/></svg>Skärminställningar…</button>
   <button id="mOut"><svg viewBox="0 0 24 24"><path d="M10 3h9a2 2 0 012 2v14a2 2 0 01-2 2h-9v-2h9V5h-9zm1.6 4.4L13 6l6 6-6 6-1.4-1.4 3.6-3.6H3v-2h12.2z"/></svg>Logga ut</button>
 </div>
 
@@ -349,7 +355,7 @@ async function api(method, path, body, retry = true){
 
 async function poll(){
   clearTimeout(pollTimer);
-  let wait = document.hidden ? 15000 : (clockShowing() ? 5000 : 3000);
+  let wait = (document.hidden || blanked) ? 15000 : (clockShowing() ? 5000 : 3000);
   try {
     state = await api('GET', '/me/player');
     fetchedAt = Date.now();
@@ -750,7 +756,7 @@ async function loadWeather(){
 }
 function setPlace(p){ store.set('wx', p ? JSON.stringify(p) : null); loadWeather(); if (p) toast('Väder för ' + p.name); openClockSettings(); }
 function openClockSettings(){
-  openSheet('Klockskärm');
+  openSheet('Skärminställningar');
   const list = $('devList');
   list.replaceChildren(row('Visa klockan nu', 'Tryck på klockan för att komma tillbaka', showClockNow, 'play1'),
     Object.assign(document.createElement('h3'), { textContent: 'Visa under klockan' }));
@@ -765,15 +771,20 @@ function openClockSettings(){
   list.append(Object.assign(document.createElement('h3'), { textContent: 'Väder' }));
   const p = wxPlace();
   list.append(row(p ? 'Väderort: ' + p.name : 'Välj väderort', p ? 'Tryck för att byta' : 'Sök ort eller använd din position', openWeather));
-  list.append(Object.assign(document.createElement('h3'), { textContent: 'Tillbaka till klockan när skärmen inte rörs' }));
-  const seg = document.createElement('div'); seg.className = 'seg';
-  for (const [sec, label] of AUTO) {
-    const b = Object.assign(document.createElement('button'), { textContent: label });
-    b.setAttribute('aria-pressed', String(autoSec() === sec));
-    b.onclick = () => { store.set('clk_auto', sec ? String(sec) : null); seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); touch(); };
-    seg.append(b);
-  }
-  list.append(seg, Object.assign(document.createElement('p'), { textContent: 'Gäller även när musik spelas.', style: 'font-size:14px;margin:0 14px' }));
+  const seg = (key, opts) => {
+    const box = document.createElement('div'); box.className = 'seg';
+    const cur = +store.get(key) || 0;
+    for (const [sec, label] of opts) {
+      const b = Object.assign(document.createElement('button'), { textContent: label });
+      b.setAttribute('aria-pressed', String(cur === sec));
+      b.onclick = () => { store.set(key, sec ? String(sec) : null); box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); touch(); };
+      box.append(b);
+    }
+    return box;
+  };
+  const small = t => Object.assign(document.createElement('p'), { textContent: t, style: 'font-size:14px;margin:0 14px' });
+  list.append(Object.assign(document.createElement('h3'), { textContent: 'Tillbaka till klockan när skärmen inte rörs' }), seg('clk_auto', AUTO), small('Gäller även när musik spelas.'));
+  list.append(Object.assign(document.createElement('h3'), { textContent: 'Släck skärmen när den inte rörs' }), seg('blank_auto', BLANK), small('Skärmen blir helt svart. Tryck var som helst för att tända den igen.'));
 }
 function openWeather(){
   openSheet('Väderort');
@@ -825,10 +836,35 @@ function showClockNow(){
   clockForced = true; clockShownAt = Date.now();
   render();
 }
+/* ---------- Släckt skärm ---------- */
+const BLANK = [[0, 'Av'], [60, '1 min'], [300, '5 min'], [900, '15 min'], [1800, '30 min']];
+let blanked = false, blankAt = 0;
+function blankScreen(){
+  if (blanked) return;
+  blanked = true; blankAt = Date.now();
+  menu(false); $('sheet').hidden = true;
+  $('blank').hidden = false;
+  try { wakeLock?.release(); } catch {}
+  wakeLock = null;                                  // låt telefonen själv stänga av skärmen om den vill
+}
+function wakeScreen(){
+  if (!blanked || Date.now() - blankAt < 700) return;   // ignorera "spöktryck"
+  blanked = false;
+  $('blank').hidden = true;
+  touch(); keepAwake(); poll();
+}
+$('blank').onclick = wakeScreen;
+$('mBlank').onclick = e => { e.stopPropagation(); blankScreen(); };
+setInterval(() => {
+  const sec = +store.get('blank_auto') || 0;
+  if (!sec || !loggedIn || blanked || !$('sheet').hidden || !$('dropdown').hidden || dragging) return;
+  if (Date.now() - lastTouch > sec * 1000) blankScreen();
+}, 1000);
+
 // Skärmsläckare: tillbaka till klockan efter vald tid utan tryck
 setInterval(() => {
   const sec = autoSec();
-  if (!sec || !loggedIn || clockForced || clockShowing()) return;
+  if (!sec || !loggedIn || blanked || clockForced || clockShowing()) return;
   if (!$('sheet').hidden || !$('dropdown').hidden || dragging) return;
   if (Date.now() - lastTouch > sec * 1000) showClockNow();
 }, 1000);
@@ -931,14 +967,14 @@ $('mOut').onclick = () => { menu(false); logout(); };
 
 /* Håll skärmen tänd */
 async function keepAwake(){
-  try { if ('wakeLock' in navigator && !document.hidden) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+  try { if ('wakeLock' in navigator && !document.hidden && !blanked) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && loggedIn) { keepAwake(); lockLandscape(); armRefull(); poll(); } });
 
 /* ---------- Start ---------- */
 function showSetup(){
   loggedIn = false;
-  $('player').hidden = true; $('clock').hidden = true; $('sheet').hidden = true; $('dropdown').hidden = true;
+  $('player').hidden = true; $('clock').hidden = true; $('sheet').hidden = true; $('dropdown').hidden = true; $('blank').hidden = true; blanked = false;
   $('full').hidden = true; $('menu').hidden = true;
   $('setup').style.display = 'block';
   $('redir').textContent = REDIRECT;
