@@ -2,7 +2,7 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Spelas nu</title>
@@ -824,7 +824,8 @@ $('volume').oninput = e => {
   volIcon(v);
   volTimer = setTimeout(() => { volTimer = null; act('PUT', '/me/player/volume?volume_percent=' + v, () => { if (state?.device) state.device.volume_percent = +v; }); }, 250);
 };
-$('mute').onclick = () => {
+function toggleMute(){
+  if (!state?.device) { fxText('Ingen aktiv enhet'); return 0; }
   const cur = +$('volume').value;
   let v;
   if (cur > 0) { store.set('unmute', String(cur)); v = 0; }
@@ -832,7 +833,30 @@ $('mute').onclick = () => {
   $('volume').value = v; volIcon(v);
   clearTimeout(volTimer); volTimer = null;
   act('PUT', '/me/player/volume?volume_percent=' + v, () => { if (state?.device) state.device.volume_percent = v; });
-};
+  return v;
+}
+$('mute').onclick = toggleMute;
+
+/* Två fingrar nedåt = ljud av/på. Enfingergesterna ignoreras medan två fingrar används. */
+let multiUntil = 0, mt = null;
+function multi(){ return Date.now() < multiUntil; }
+const avgY = t => { let y = 0; for (const p of t) y += p.clientY; return y / t.length; };
+document.addEventListener('touchstart', e => {
+  if (e.touches.length < 2) return;
+  multiUntil = Infinity;
+  if (e.touches.length === 2) mt = { y: avgY(e.touches), last: avgY(e.touches), t: Date.now() };
+  else mt = null;                                       // tre fingrar eller fler: gör ingenting
+}, { capture: true, passive: true });
+document.addEventListener('touchmove', e => { if (mt && e.touches.length >= 2) mt.last = avgY(e.touches); }, { capture: true, passive: true });
+for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, e => {
+  if (e.touches.length || multiUntil !== Infinity) return;
+  multiUntil = Date.now() + 450;
+  if (mt && ev === 'touchend' && mt.last - mt.y > 60 && Date.now() - mt.t < 1200 && loggedIn && $('sheet').hidden && $('dropdown').hidden) {
+    const v = toggleMute();
+    if (state?.device) fxText(v === 0 ? 'Ljud av' : 'Ljud på · ' + v + ' %');
+  }
+  mt = null;
+}, { capture: true, passive: true });
 
 /* Tidslinje */
 function seekFrom(ev){
@@ -862,6 +886,7 @@ $('bar').addEventListener('pointerup', ev => {
   $('player').addEventListener('pointerdown', e => { if (ignore(e.target)) return; tracking = true; sx = e.clientX; sy = e.clientY; st = Date.now(); });
   $('player').addEventListener('pointerup', e => {
     if (!tracking) return; tracking = false;
+    if (multi()) return;
     const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st;
     const tap = Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 400;
     const k = gestureKind(dx, dy, dt);
@@ -932,7 +957,7 @@ function openMainSettings(){
   list.replaceChildren(Object.assign(document.createElement('p'), { className: 'small', textContent: 'Välj vad som visas när musik spelas. Gesterna fungerar alltid: tryck på omslaget för play/paus, svep åt sidan för att byta låt och uppåt/nedåt för volym.' }));
   for (const [k, label] of MAIN) list.append(switchRow(label, mainOpt(k), on => { store.set('ui_' + k, on ? null : '0'); applyMainOpts(); }));
   list.append(Object.assign(document.createElement('h3'), { textContent: 'Gester' }),
-    Object.assign(document.createElement('p'), { className: 'small', textContent: 'Svep uppåt eller nedåt för att ändra volymen. Fungerar även på skärmsläckaren.' }));
+    Object.assign(document.createElement('p'), { className: 'small', textContent: 'Svep uppåt eller nedåt för att ändra volymen, och nedåt med två fingrar för att stänga av eller sätta på ljudet. Fungerar även på skärmsläckaren.' }));
   // Nattläge
   const g = document.createElement('div'); g.className = 'group';
   g.append(Object.assign(document.createElement('h4'), { textContent: 'Nattläge' }),
@@ -1232,7 +1257,7 @@ function gestureKind(dx, dy, dt){
 
 /* Svep för att byta låt även på klockan och den släckta skärmen */
 let swipedAt = 0;
-function swallowClick(){ return Date.now() - swipedAt < 400; }
+function swallowClick(){ return multi() || Date.now() - swipedAt < 400; }
 const FX_NEXT = '<path d="M16 5h2v14h-2zM4 5v14l11-7z"/>', FX_PREV = '<path d="M6 5h2v14H6zM20 5v14L9 12z"/>';
 function swipeFx(dir){
   const f = $('swipeFx'); f.innerHTML = dir < 0 ? FX_NEXT : FX_PREV;
@@ -1244,6 +1269,7 @@ function swipeable(el){
   el.addEventListener('pointercancel', () => on = false);
   el.addEventListener('pointerup', e => {
     if (!on) return; on = false;
+    if (multi()) return;
     const dx = e.clientX - sx, dy = e.clientY - sy, k = gestureKind(dx, dy, Date.now() - st);
     if (k === 'h') {
       swipedAt = Date.now();
