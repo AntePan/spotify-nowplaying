@@ -132,6 +132,7 @@ body.clockmode .corner,body.clockmode #dropdown{display:none}
 #dropdown svg{width:22px;height:22px;fill:var(--soft);flex:none}
 #full{right:calc(max(env(safe-area-inset-right),10px) + 46px)}
 #saverBtn{right:calc(max(env(safe-area-inset-right),10px) + 92px)}
+body.app #saverBtn{right:calc(max(env(safe-area-inset-right),10px) + 46px)}
 /* Minimalt läge: bara omslaget tills man trycker */
 body.minimal:not(.peek) #player{grid-template-columns:minmax(0,1fr);justify-items:center}
 body.minimal:not(.peek) #info{display:none}
@@ -1403,9 +1404,10 @@ $('full').onclick = async () => {
 };
 // Efter skärmlås: första trycket återställer helskärm + liggande läge
 let refullArmed = false;
+function isApp(){ return matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; }
 function armRefull(){
   if (refullArmed || store.get('wantFull') !== '1' || document.fullscreenElement) return;
-  if (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenEnabled) return;
+  if (isApp()) return;                              // appen från hemskärmen är redan i helskärm, utan Chromes notis
   refullArmed = true;
   const h = async () => {
     refullArmed = false;
@@ -1439,7 +1441,8 @@ function showSetup(){
 function showPlayer(){
   loggedIn = true;
   $('setup').style.display = 'none';
-  $('full').hidden = false; $('menu').hidden = false;
+  $('full').hidden = isApp(); $('menu').hidden = false;
+  document.body.classList.toggle('app', isApp());   // helskärmsknappen behövs inte i appen
   updateView();
   keepAwake(); lockLandscape(); poll(); loadWeather();
 }
