@@ -178,7 +178,8 @@ body.minimal.peek #info{animation:fadein .3s ease}
 #time,#analog,#lcd,#flip,#songFx{grid-area:2/1}
 #time{text-align:center;text-indent:-.02em}
 #below{grid-row:3;align-self:start;display:flex;flex-direction:column;align-items:center;gap:clamp(4px,1.5vmin,14px);padding-top:clamp(12px,4.5vmin,40px)}
-#clock>*{transform:translate(calc(var(--dx) * .7),calc(var(--dy) * .7));transition:transform 3s ease}
+#clock>*{transform:translate(var(--ox,0px),var(--oy,0px));transition:transform 1.2s linear,filter 30s ease}
+#clock.dim>*{filter:brightness(.6)}
 html:has(#clock:not([hidden])){background:#000}
 #time{font-weight:800;font-size:clamp(110px,min(62vmin,34vw),560px);line-height:.9;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#e8e8e8}
 @supports (text-box: trim-both cap alphabetic){#time{text-box:trim-both cap alphabetic;line-height:1}}
@@ -536,6 +537,8 @@ function updateView(){
   if (!loggedIn) return;
   const now = Date.now();
   const idle = clockForced || (!state?.item && now > wakeUntil) || (!!state?.item && !state.is_playing && pausedSince && now - pausedSince > IDLE_MS);
+  if (idle && $('clock').hidden) clockSince = Date.now();
+  if (!idle) $('clock').classList.remove('dim');
   $('clock').hidden = !idle;
   document.body.classList.toggle('clockmode', !!idle);
   if (idle) menu(false);
@@ -686,7 +689,7 @@ function fitClock(force){
   const key = [W, H, Math.round(bh), st, clkSec(), $('time').textContent.length, $('flip').children.length, $('lcd').getAttribute('viewBox')].join('|');
   if (!force && key === fitKey) return;
   fitKey = key;
-  const mx = Math.max(W * .05, 36), my = Math.max(H * .05, 14);
+  const mx = Math.max(W * .05, 40), my = Math.max(H * .05, 24);   // plats för cirkelrörelsen
   const aw = W - 2 * mx, ah = Math.max(60, H - 2 * my - 2 * bh);   // samma marginal ovan som raden under tar, så att klockan står i mitten
   if (st === 'analog') {
     const z = Math.min(aw, ah);
@@ -795,6 +798,17 @@ function shift(){
   document.documentElement.style.setProperty('--dy', r());
 }
 setInterval(shift, 120000);
+
+/* Klockan: långsam cirkelrörelse (ett varv på 6 min, radie 16 px) och dämpning efter 10 min */
+let clockSince = 0;
+setInterval(() => {
+  if ($('clock').hidden) return;
+  const a = (Date.now() % 360000) / 360000 * Math.PI * 2, r = 16;
+  const c = $('clock');
+  c.style.setProperty('--ox', (Math.cos(a) * r).toFixed(1) + 'px');
+  c.style.setProperty('--oy', (Math.sin(a) * r).toFixed(1) + 'px');
+  if (!c.classList.contains('dim') && clockSince && Date.now() - clockSince > 10 * 60 * 1000) c.classList.add('dim');
+}, 1000);
 
 /* ---------- Kontroller ---------- */
 function togglePlay(){
