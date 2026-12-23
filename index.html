@@ -755,6 +755,7 @@ function fitClock(force){
   }
 }
 addEventListener('resize', () => fitClock(true));
+addEventListener('resize', () => { if (loggedIn) { $('full').hidden = isApp(); document.body.classList.toggle('app', isApp()); } });
 document.fonts?.ready.then(() => fitClock(true));
 
 function applyClockStyle(){
@@ -1741,9 +1742,15 @@ $('full').onclick = async () => {
 };
 // Efter skärmlås: första trycket återställer helskärm + liggande läge
 let refullArmed = false;
-function isApp(){ return matchMedia('(display-mode: fullscreen)').matches; }   // installerad app i helskärm
+// Installerad app som verkligen täcker hela skärmen. Vissa Android-versioner döljer statusfältet
+// men behåller en tom remsa där det satt; då räknas det inte som riktig helskärm.
+function isApp(){
+  // Täcker sidan hela skärmen (installerad app eller en kioskwebbläsare)? Då behövs ingen helskärmsknapp.
+  const short = Math.min(screen.width, screen.height), long = Math.max(screen.width, screen.height);
+  return Math.min(innerWidth, innerHeight) >= short - 4 && Math.max(innerWidth, innerHeight) >= long - 4;
+}
 function runMode(){
-  if (matchMedia('(display-mode: fullscreen)').matches) return 'Installerad app (helskärm)';
+  if (matchMedia('(display-mode: fullscreen)').matches) return isApp() ? 'Installerad app (helskärm)' : 'Installerad app (helskärm, men med tom remsa)';
   if (matchMedia('(display-mode: standalone)').matches) return 'Installerad app, men utan helskärm';
   if (matchMedia('(display-mode: minimal-ui)').matches) return 'Genväg (minimal webbläsare)';
   return 'Webbläsare / genväg';
@@ -1759,7 +1766,7 @@ function armRefull(){
   };
   document.addEventListener('pointerup', h, true);
 }
-function menu(open){ if (open) $('modeInfo').textContent = 'Körs som: ' + runMode(); $('dropdown').hidden = !open; $('menu').setAttribute('aria-expanded', String(open)); }
+function menu(open){ if (open) $('modeInfo').textContent = 'Körs som: ' + runMode() + ' · sidan ' + innerWidth + '×' + innerHeight + ', skärmen ' + Math.max(screen.width, screen.height) + '×' + Math.min(screen.width, screen.height); $('dropdown').hidden = !open; $('menu').setAttribute('aria-expanded', String(open)); }
 $('menu').onclick = e => { e.stopPropagation(); menu($('dropdown').hidden); };
 document.addEventListener('click', e => { if (!$('dropdown').hidden && !e.target.closest('#dropdown')) menu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { menu(false); $('sheet').hidden = true; } });
