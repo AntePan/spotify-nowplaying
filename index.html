@@ -156,7 +156,6 @@ body.minimal.peek #info{animation:fadein .3s ease}
       <p id="artist" role="button" tabindex="0" title="Fler låtar av artisten"></p>
       <p id="album"></p>
       <p id="upnext"></p>
-      <p id="pcMain" class="pcline"></p>
     </div>
     <div>
       <div id="bar"><div><div id="fill"></div></div></div>
@@ -173,6 +172,7 @@ body.minimal.peek #info{animation:fadein .3s ease}
       <button id="mute" aria-label="Ljud av/på"><svg viewBox="0 0 24 24" id="volIcon"></svg></button>
       <input type="range" id="volume" min="0" max="100" step="1" aria-label="Volym">
     </div>
+    <p id="pcMain" class="pcline"></p>
   </div>
 </main>
 
@@ -354,11 +354,12 @@ body.mview .corner{opacity:0;pointer-events:none}
 <div id="minView" hidden title="Tryck för att visa spelaren"><div class="mv-bg"></div><div class="mv-stage"><div class="mv-disc"><i></i><b></b></div><div class="mv-glow"></div><div class="mv-art"></div></div></div>
 <style>
 .pcline:empty{display:none}
-#pcMain{font-size:clamp(13px,3.2vmin,18px);color:var(--soft);margin:.4em 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pcMain{font-size:clamp(14px,3.6vmin,20px);color:var(--soft);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pcMain b{color:#fff;font-weight:800}
 #pcClock{font-size:clamp(14px,min(4.6vmin,2.8vw),32px);color:rgba(255,255,255,.5);white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis}
 #pcClock b{color:rgba(255,255,255,.82);font-weight:800}
 .pcline .sep{opacity:.45;margin:0 .45em}
+.pcline .join{opacity:.6;margin:0 .3em}
 .pcline .warm,#pvGrid .warm .pv-v{color:#ffb347!important}
 .pcline .hot,#pvGrid .hot .pv-v{color:#ff6b5a!important}
 .pcline.stale b{opacity:.4}
@@ -1105,16 +1106,32 @@ function pcChosen(){
   const ids = pcSel() || [], map = new Map(pc.s.map(x => [x.id, x]));
   return ids.map(id => map.get(id)).filter(Boolean);
 }
+const JOIN_RE = /^[\s\/\\\-–—|+:,·]+$/;
+function pcGroups(){
+  const groups = [];
+  for (const x of pcChosen()) {
+    const name = pcNames()[x.id];
+    if (name && JOIN_RE.test(name) && groups.length) groups[groups.length - 1].parts.push({ x, join: name.trim() });
+    else groups.push({ label: pcLabel(x), parts: [{ x, join: '' }] });
+  }
+  return groups;
+}
 function pcLine(el){
-  const items = pcChosen(), fresh = pcFresh();
+  const groups = pcGroups(), fresh = pcFresh();
   el.replaceChildren();
   el.classList.toggle('stale', !fresh);
-  items.forEach((x, i) => {
+  groups.forEach((g, i) => {
     if (i) el.append(Object.assign(document.createElement('span'), { className: 'sep', textContent: '·' }));
     const sp = document.createElement('span');
-    const lv = fresh ? pcLevel(x) : '';
-    if (lv) sp.className = lv;
-    sp.append(pcLabel(x) + ' ', Object.assign(document.createElement('b'), { textContent: fresh ? pcFmt(x) : '–' }));
+    if (g.label && !JOIN_RE.test(g.label)) sp.append(g.label + ' ');
+    g.parts.forEach(p => {
+      if (p.join) sp.append(Object.assign(document.createElement('span'), { className: 'join', textContent: p.join }));
+      const b = document.createElement('b');
+      b.textContent = fresh ? pcFmt(p.x) : '–';
+      const lv = fresh ? pcLevel(p.x) : '';
+      if (lv) b.className = lv;
+      sp.append(b);
+    });
     el.append(sp);
   });
 }
@@ -1148,7 +1165,7 @@ function setPcView(on){
   if (on) { menu(false); $('sheet').hidden = true; renderPcView(); }
 }
 function renderPcView(){
-  const items = pcChosen(), fresh = pcFresh(), g = $('pvGrid');
+  const groups = pcGroups(), items = groups, fresh = pcFresh(), g = $('pvGrid');
   $('pcView').classList.toggle('stale', !fresh);
   $('pvTop').textContent = timeFmt.format(new Date()) + (pc.host ? '  ·  ' + pc.host : '');
   $('pvMsg').textContent = !pcOn() ? 'Datorstatus är inte påslaget. Ställ in det under ⋮ → Datorstatus…'
@@ -1157,20 +1174,22 @@ function renderPcView(){
   const n = items.length;
   const cols = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3, rows = Math.max(1, Math.ceil(n / cols));
   const W = innerWidth, H = innerHeight;
-  const vs = Math.max(28, Math.min((W * .86 / cols) / 3.4, (H * .7 / rows) / 1.55));
+  const longest = Math.max(1, ...groups.map(gr => gr.parts.length));
+  const vs = Math.max(24, Math.min((W * .86 / cols) / (3.4 * (1 + (longest - 1) * .7)), (H * .7 / rows) / 1.55));
   g.style.setProperty('--cols', cols); g.style.setProperty('--vs', vs + 'px');
-  if (g.children.length !== n || [...g.children].some((c, i) => c.dataset.id !== items[i].id)) {
-    g.replaceChildren(...items.map(x => {
-      const t = document.createElement('div'); t.className = 'pv-t'; t.dataset.id = x.id;
+  const gid = gr => gr.parts.map(p => p.x.id).join('+');
+  if (g.children.length !== n || [...g.children].some((c, i) => c.dataset.id !== gid(items[i]))) {
+    g.replaceChildren(...items.map(gr => {
+      const t = document.createElement('div'); t.className = 'pv-t'; t.dataset.id = gid(gr);
       t.append(Object.assign(document.createElement('div'), { className: 'pv-v' }), Object.assign(document.createElement('div'), { className: 'pv-l' }));
       return t;
     }));
   }
-  items.forEach((x, i) => {
-    const t = g.children[i], lv = fresh ? pcLevel(x) : '';
+  items.forEach((gr, i) => {
+    const t = g.children[i], first = gr.parts[0].x, lv = fresh ? pcLevel(first) : '';
     t.className = 'pv-t' + (lv ? ' ' + lv : '');
-    t.firstChild.textContent = fresh ? pcFmt(x) : '–';
-    t.lastChild.textContent = pcLabel(x);
+    t.firstChild.textContent = gr.parts.map(p => (p.join ? p.join + ' ' : '') + (fresh ? pcFmt(p.x) : '–')).join(' ');
+    t.lastChild.textContent = JOIN_RE.test(gr.label) ? '' : gr.label;
   });
 }
 setInterval(() => { if (!$('pcView').hidden) $('pvTop').textContent = timeFmt.format(new Date()) + (pc.host ? '  ·  ' + pc.host : ''); }, 1000);
@@ -1222,6 +1241,7 @@ function openPcSettings(){
   // Valda värden
   const sel = pcSel() || [], names = pcNames(), byId = new Map(pc.s.map(x => [x.id, x]));
   list.append(h('Valda värden'));
+  list.append(small('Tips: döp ett värde till bara / eller - så visas det direkt efter värdet ovanför, t.ex. "CPU 52° / 65 W".'));
   if (!sel.length) list.append(small(pc.s.length ? 'Inga valda än. Slå på värden i listan nedan.' : 'Värdena dyker upp här när datorn har skickat data.'));
   sel.forEach((id, i) => {
     const x = byId.get(id);
