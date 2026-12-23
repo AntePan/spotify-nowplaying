@@ -999,7 +999,9 @@ function pcKey(){ return store.get('pc_key') || ''; }
 function pcWhere(k){ return store.get('pc_w_' + k) !== '0'; }               // clock, main: på som standard
 function pcSel(){ try { const a = JSON.parse(store.get('pc_sel') || 'null'); return Array.isArray(a) ? a : null; } catch { return null; } }
 function pcNames(){ try { return JSON.parse(store.get('pc_names') || '{}') || {}; } catch { return {}; } }
-function pcFresh(){ return Date.now() - pc.t * 1000 < 20000 && pc.online === 'online'; }
+function pcFresh(){ return Date.now() - (pc.rx || 0) < 15000 && pc.online === 'online'; }
+function pcMode(){ return store.get('pc_mode') === 'local' ? 'local' : 'mqtt'; }
+function pcAddr(){ return (store.get('pc_local') || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, ''); }
 function newPcKey(){
   const abc = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(24);
   crypto.getRandomValues(a);
@@ -1018,6 +1020,7 @@ function loadMqtt(){
 async function pcConnect(){
   pcDisconnect(); pc.err = null;
   if (!pcOn()) { renderPc(); return; }
+  if (pcMode() === 'local') { pcLocalStart(); return; }
   try {
     const m = await loadMqtt();
     if (!pcOn()) return;
@@ -1028,7 +1031,7 @@ async function pcConnect(){
     });
     pcClient = cl;
     cl.on('connect', () => { cl.subscribe([base + 'pc', base + 'all', base + 'status'], { qos: 0 }); pcPublishSel(); });
-    cl.on('message', (topic, buf) => {
+    cl.on('message', (topic, buf, packet) => {
       if (cl !== pcClient) return;
       const txt = buf.toString();
       if (topic.endsWith('/status')) { pc.online = txt === 'online' ? 'online' : txt === 'nolhm' ? 'nolhm' : 'offline'; renderPc(); return; }
@@ -1044,6 +1047,7 @@ async function pcConnect(){
         const idx = new Map(pc.s.map((x, i) => [x.id, i]));
         for (const x of list) { if (idx.has(x.id)) pc.s[idx.get(x.id)] = x; else pc.s.push(x); }
         pc.t = +d.t || Math.floor(Date.now() / 1000);
+        pc.rx = packet?.retain ? 0 : Date.now();        // ett sparat (gammalt) meddelande räknas inte som kontakt
       }
       pc.host = typeof d.host === 'string' ? d.host.slice(0, 60) : pc.host;
       if (!topic.endsWith('/all')) pc.online = 'online';
@@ -1059,8 +1063,57 @@ function pcPublishSel(){
   if (!pcClient?.connected || !sel) return;
   pcClient.publish('spotifyskarm/' + pcKey() + '/sel', JSON.stringify(sel), { qos: 1, retain: true });
 }
-function pcRequestAll(){ if (pcClient?.connected) pcClient.publish('spotifyskarm/' + pcKey() + '/req', '1', { qos: 0 }); }
-function pcDisconnect(){ try { pcClient?.end(true); } catch {} pcClient = null; }
+function pcRequestAll(){ if (pc.local) pc.wantAll = true; else if (pcClient?.connected) pcClient.publish('spotifyskarm/' + pcKey() + '/req', '1', { qos: 0 }); }
+function pcDisconnect(){ try { pcClient?.end(true); } catch {} pcClient = null; pcLocalStop(); }
+
+/* ---- Lokalt nätverk: hämta direkt från datorns lilla webbserver ---- */
+let pcLocalTimer = null, pcLocalFails = 0, pcLocalAll = 0, pcLocalBusy = false;
+function pcLocalStop(){ clearTimeout(pcLocalTimer); pcLocalTimer = null; pc.local = false; }
+async function pcLocalGet(path, extra){
+  const q = new URLSearchParams({ key: pcKey(), ...(extra || {}) });
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 4000);
+  try {
+    const r = await fetch('http://' + pcAddr() + path + '?' + q, { cache: 'no-store', signal: ctl.signal, targetAddressSpace: 'local' });
+    if (r.status === 403) throw Object.assign(new Error('key'), { key: true });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+function pcLocalStart(){
+  pcLocalStop(); pc.local = true; pcLocalFails = 0; pcLocalAll = 0;
+  if (!pcAddr()) { pc.err = 'Skriv in datorns adress under Anslutning (skriptet visar den när det startar).'; renderPc(); return; }
+  const tick = async () => {
+    if (!pc.local) return;
+    if (!pcLocalBusy && !document.hidden) {
+      pcLocalBusy = true;
+      try {
+        const wantAll = !pcLocalAll || Date.now() - pcLocalAll > 120000 || pc.wantAll;
+        if (wantAll) {
+          const a = await pcLocalGet('/all');
+          pcLocalAll = Date.now(); pc.wantAll = false;
+          const prev = pc.s.length;
+          pc.s = (a.s || []).filter(x => x && typeof x.id === 'string' && typeof x.v === 'number').slice(0, 600);
+          if (pc.s.length !== prev && $('sheetTitle').textContent === 'Datorstatus' && !$('sheet').hidden && !document.activeElement?.closest?.('#devList')) openPcSettings();
+        }
+        const sel = pcSel();
+        const d = await pcLocalGet('/pc', sel ? { sel: JSON.stringify(sel) } : {});
+        const idx = new Map(pc.s.map((x, i) => [x.id, i]));
+        for (const x of (d.s || [])) if (x && typeof x.id === 'string' && typeof x.v === 'number') { if (idx.has(x.id)) pc.s[idx.get(x.id)] = x; else pc.s.push(x); }
+        pc.t = +d.t || 0; pc.host = typeof d.host === 'string' ? d.host.slice(0, 60) : '';
+        pc.online = d.status === 'nolhm' ? 'nolhm' : 'online';
+        pc.rx = d.status === 'nolhm' ? 0 : Date.now();
+        pc.err = null; pcLocalFails = 0;
+        pcAutoPick();
+      } catch (e) {
+        pcLocalFails++;
+        if (e.key) pc.err = 'Datorn svarar, men nyckeln stämmer inte. Kontrollera pcstatus.key på datorn.';
+        else if (pcLocalFails >= 3) { pc.online = 'offline'; pc.err = null; pc.localErr = true; }
+      } finally { pcLocalBusy = false; renderPc(); }
+    }
+    pcLocalTimer = setTimeout(tick, pcLocalFails >= 3 ? 5000 : 1000);
+  };
+  tick();
+}
 
 /* Första gången data kommer: välj CPU- och GPU-temperatur automatiskt */
 function pcAutoPick(){
@@ -1150,12 +1203,14 @@ function pcStatus(el){
   if (!pcKey()) t = 'Ingen nyckel ännu.';
   else if (!pcOn()) t = 'Avstängt.';
   else if (pc.err) t = pc.err;
-  else if (!pcClient?.connected) t = 'Ansluter till MQTT-tjänsten …';
+  else if (pc.local && pc.online === 'offline') t = 'Når inte datorn på ' + pcAddr() + '. Körs skriptet, stämmer adressen, är du på samma wifi, och har du tillåtit "enheter på lokalt nätverk" när Chrome frågade? Windows-brandväggen kan också behöva tillåta Python.';
+  else if (pc.local && !pc.t) t = 'Kontaktar ' + pcAddr() + ' … (Chrome kan fråga om lov att ansluta till enheter på ditt lokala nätverk – tillåt det.)';
+  else if (!pc.local && !pcClient?.connected) t = 'Ansluter till MQTT-tjänsten …';
   else if (pc.online === 'nolhm') t = 'Skriptet på datorn körs, men får inga värden från LibreHardwareMonitor. Kör det, och är Remote web server → Run påslaget?';
   else if (!pc.t && pc.online === 'offline') t = 'Ansluten. Skriptet på datorn har körts men är stoppat nu.';
   else if (!pc.t) t = 'Ansluten. Hör inget från datorn – körs skriptet, och med samma nyckel (börjar på ' + pcKey().slice(0, 4) + ')?';
   else if (!pcFresh()) t = 'Ingen ny data från ' + (pc.host || 'datorn') + ' just nu (avstängd eller skriptet stoppat).';
-  else { ok = true; t = 'Tar emot data från ' + (pc.host || 'datorn') + ' · ' + pc.s.length + ' sensorer'; }
+  else { ok = true; t = 'Tar emot data från ' + (pc.host || 'datorn') + (pc.local ? ' via hemnätverket' : ' via internet') + ' · ' + pc.s.length + ' sensorer'; }
   el.textContent = t; el.classList.toggle('ok', ok);
 }
 setInterval(() => { if (pcOn()) renderPc(); }, 5000);
@@ -1207,9 +1262,29 @@ function openPcSettings(){
   if (!pcKey()) store.set('pc_key', newPcKey());
   pcRequestAll();
 
-  list.replaceChildren(small('Visa temperaturer och andra värden från din Windows-dator. Ett litet skript på datorn skickar värdena hit var tredje sekund.'));
+  list.replaceChildren(small('Visa temperaturer och andra värden från din Windows-dator. Ett litet skript på datorn skickar värdena hit varje sekund.'));
   list.append(switchRow('Datorstatus', store.get('pc_on') === '1', on => { store.set('pc_on', on ? '1' : null); pcConnect(); renderPc(); }));
   const stat = el('p', { className: 'stat', id: 'pcStat' }); list.append(stat); pcStatus(stat);
+
+  // Anslutning
+  list.append(h('Anslutning'));
+  const segBox = el('div', { className: 'seg' });
+  for (const [val, label] of [['local', 'Lokalt nätverk'], ['mqtt', 'Internet']]) {
+    const b = el('button', { textContent: label });
+    b.setAttribute('aria-pressed', String(pcMode() === val));
+    b.onclick = () => { store.set('pc_mode', val === 'local' ? 'local' : null); pc = { s: pc.s, t: 0, host: '', online: null }; pcConnect(); openPcSettings(); };
+    segBox.append(b);
+  }
+  list.append(segBox);
+  if (pcMode() === 'local') {
+    const ai = el('input', { value: pcAddr(), placeholder: '192.168.1.10:8086', id: 'pcLocal', autocomplete: 'off', inputMode: 'url' });
+    ai.setAttribute('aria-label', 'Datorns adress');
+    ai.style.cssText = 'width:calc(100% - 28px);margin:4px 14px';
+    ai.onchange = () => { store.set('pc_local', ai.value.trim() || null); pc = { s: pc.s, t: 0, host: '', online: null }; pcConnect(); };
+    list.append(ai, small('Datorns adress och port. Skriptet skriver ut den när det startar. Fungerar bara när telefonen är på samma wifi som datorn. Ge gärna datorn en fast adress i routern.'));
+  } else {
+    list.append(small('Värdena går via HiveMQ:s kostnadsfria MQTT-tjänst och fungerar var du än är.'));
+  }
 
   // Uppsättning
   const g1 = el('div', { className: 'group' });
@@ -1218,7 +1293,7 @@ function openPcSettings(){
   for (const t of [
     'Installera LibreHardwareMonitor och starta det som administratör. Slå på Options → Remote web server → Run.',
     'Installera Python från python.org och kör  pip install paho-mqtt  i ett terminalfönster.',
-    'Ladda ner skriptet nedan och kör det med  python pcstatus.py. Klistra in nyckeln när skriptet frågar.'
+    'Ladda ner skriptet nedan och kör det med  py pcstatus.py. Klistra in nyckeln när skriptet frågar.' + (pcMode() === 'local' ? ' Skriv sedan in adressen som skriptet visar under Anslutning ovan, och tillåt Python i Windows-brandväggen om den frågar.' : '')
   ]) ol.append(el('li', { textContent: t }));
   g1.append(ol, el('a', { className: 'pill', href: 'pcstatus.py', download: 'pcstatus.py', textContent: 'Ladda ner pcstatus.py' }));
   g1.append(h('Kopplingsnyckel'));
