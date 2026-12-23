@@ -157,7 +157,7 @@ def read_lhm():
         return collect(json.loads(r.read().decode("utf-8-sig")))
 
 
-def make_client(key):
+def make_client(key, state):
     cid = "pcstatus-" + uuid.uuid4().hex[:10]
     try:
         c = mqtt.Client(callback_api_version=mqtt.CallbackAPIVersion.VERSION2, client_id=cid)
@@ -171,7 +171,7 @@ def make_client(key):
 
     def on_connect(client, userdata, flags, reason, properties=None):
         log("Ansluten till", BROKER_HOST)
-        client.publish(status, "online", qos=1, retain=True)
+        client.publish(status, state.get("status", "online"), qos=1, retain=True)
 
     def on_disconnect(client, userdata, *args):
         log("Tappade anslutningen, försöker igen …")
@@ -183,28 +183,46 @@ def make_client(key):
     return c
 
 
+def set_status(client, key, state, value):
+    if state.get("status") != value:
+        state["status"] = value
+        client.publish(f"spotifyskarm/{key}/status", value, qos=1, retain=True)
+
+
 def main():
     key = load_key()
     topic = f"spotifyskarm/{key}/pc"
     host = socket.gethostname()
-    client = make_client(key)
+    state = {"status": "online"}
+    client = make_client(key, state)
+    log("Kopplingsnyckel:", key[:4] + "…" + key[-4:], "(ska stämma med skärmen)")
     log("Skickar sensorvärden var", INTERVAL, "s. Avsluta med Ctrl+C.")
-    warned = False
+    warned = None
+    first = True
     while True:
         start = time.time()
         try:
             sensors = read_lhm()
+            if not sensors:
+                raise ValueError("data.json innehöll inga sensorer")
             payload = json.dumps({"t": int(time.time()), "host": host, "s": sensors},
                                  ensure_ascii=False, separators=(",", ":"))
             client.publish(topic, payload, qos=0, retain=True)
-            if warned:
-                log("LibreHardwareMonitor svarar igen.")
-                warned = False
-        except (urllib.error.URLError, OSError, ValueError) as e:
-            if not warned:
+            set_status(client, key, state, "online")
+            if first or warned:
+                log(f"Skickar {len(sensors)} sensorvärden till skärmen.")
+                first, warned = False, None
+        except (urllib.error.URLError, OSError) as e:
+            set_status(client, key, state, "nolhm")
+            if warned != "lhm":
                 log("Får inget svar från LibreHardwareMonitor på", LHM_URL,
                     "– kör programmet, och är Options → Remote web server → Run påslaget?", f"({e})")
-                warned = True
+                warned = "lhm"
+        except Exception as e:  # oväntat fel: logga och fortsätt i stället för att stanna
+            set_status(client, key, state, "nolhm")
+            if warned != "err":
+                log("Oväntat fel när sensorerna lästes:", repr(e))
+                warned = "err"
         time.sleep(max(0.5, INTERVAL - (time.time() - start)))
 
 

@@ -994,7 +994,7 @@ function pcKey(){ return store.get('pc_key') || ''; }
 function pcWhere(k){ return store.get('pc_w_' + k) !== '0'; }               // clock, main: på som standard
 function pcSel(){ try { const a = JSON.parse(store.get('pc_sel') || 'null'); return Array.isArray(a) ? a : null; } catch { return null; } }
 function pcNames(){ try { return JSON.parse(store.get('pc_names') || '{}') || {}; } catch { return {}; } }
-function pcFresh(){ return Date.now() - pc.t * 1000 < 20000 && pc.online !== 'offline'; }
+function pcFresh(){ return Date.now() - pc.t * 1000 < 20000 && pc.online === 'online'; }
 function newPcKey(){
   const abc = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(24);
   crypto.getRandomValues(a);
@@ -1026,13 +1026,13 @@ async function pcConnect(){
     cl.on('message', (topic, buf) => {
       if (cl !== pcClient) return;
       const txt = buf.toString();
-      if (topic.endsWith('/status')) { pc.online = txt === 'online' ? 'online' : 'offline'; renderPc(); return; }
+      if (topic.endsWith('/status')) { pc.online = txt === 'online' ? 'online' : txt === 'nolhm' ? 'nolhm' : 'offline'; renderPc(); return; }
       let d; try { d = JSON.parse(txt); } catch { return; }
       if (!d || !Array.isArray(d.s)) return;
       pc.s = d.s.filter(x => x && typeof x.id === 'string' && typeof x.v === 'number').slice(0, 400);
       pc.t = +d.t || Math.floor(Date.now() / 1000);
       pc.host = typeof d.host === 'string' ? d.host.slice(0, 60) : '';
-      if (pc.online !== 'offline') pc.online = 'online';
+      pc.online = 'online';
       pcAutoPick();
       renderPc();
     });
@@ -1112,7 +1112,9 @@ function pcStatus(el){
   else if (!pcOn()) t = 'Avstängt.';
   else if (pc.err) t = pc.err;
   else if (!pcClient?.connected) t = 'Ansluter till MQTT-tjänsten …';
-  else if (!pc.t) t = 'Ansluten. Väntar på data från datorn …';
+  else if (pc.online === 'nolhm') t = 'Skriptet på datorn körs, men får inga värden från LibreHardwareMonitor. Kör det, och är Remote web server → Run påslaget?';
+  else if (!pc.t && pc.online === 'offline') t = 'Ansluten. Skriptet på datorn har körts men är stoppat nu.';
+  else if (!pc.t) t = 'Ansluten. Hör inget från datorn – körs skriptet, och med samma nyckel (börjar på ' + pcKey().slice(0, 4) + ')?';
   else if (!pcFresh()) t = 'Ingen ny data från ' + (pc.host || 'datorn') + ' just nu (avstängd eller skriptet stoppat).';
   else { ok = true; t = 'Tar emot data från ' + (pc.host || 'datorn') + ' · ' + pc.s.length + ' sensorer'; }
   el.textContent = t; el.classList.toggle('ok', ok);
