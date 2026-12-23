@@ -154,6 +154,7 @@ body.minimal.peek #info{animation:fadein .3s ease}
       <p id="artist" role="button" tabindex="0" title="Fler låtar av artisten"></p>
       <p id="album"></p>
       <p id="upnext"></p>
+      <p id="pcMain" class="pcline"></p>
     </div>
     <div>
       <div id="bar"><div><div id="fill"></div></div></div>
@@ -258,6 +259,7 @@ body.night.night-red #date+#weather::before{background:rgba(194,50,31,.35)!impor
   <div id="weather" hidden><span id="wxIcon"></span><span id="wxTemp"></span><span id="wxDesc"></span><span id="wxRange"></span></div>
   </div>
   <div id="clockNow"></div>
+  <div id="pcClock" class="pcline"></div>
   </div>
 </section>
 
@@ -348,6 +350,44 @@ body.mview .corner{opacity:0;pointer-events:none}
 @keyframes sway{to{transform:perspective(calc(var(--S) * 3)) rotateY(18deg)}}
 </style>
 <div id="minView" hidden title="Tryck för att visa spelaren"><div class="mv-bg"></div><div class="mv-stage"><div class="mv-disc"><i></i><b></b></div><div class="mv-glow"></div><div class="mv-art"></div></div></div>
+<style>
+.pcline:empty{display:none}
+#pcMain{font-size:clamp(13px,3.2vmin,18px);color:var(--soft);margin:.4em 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pcMain b{color:#fff;font-weight:800}
+#pcClock{font-size:clamp(14px,min(4.6vmin,2.8vw),32px);color:rgba(255,255,255,.5);white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis}
+#pcClock b{color:rgba(255,255,255,.82);font-weight:800}
+.pcline .sep{opacity:.45;margin:0 .45em}
+.pcline .warm,#pvGrid .warm .pv-v{color:#ffb347!important}
+.pcline .hot,#pvGrid .hot .pv-v{color:#ff6b5a!important}
+.pcline.stale b{opacity:.4}
+#pcView{position:fixed;inset:-20px;z-index:6;background:#000;cursor:pointer;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(env(safe-area-inset-top),40px) 56px}
+#pcView>*{transform:translate(var(--ox,0px),var(--oy,0px));transition:transform 1.2s linear}
+#pvTop{position:absolute;top:calc(20px + max(env(safe-area-inset-top),14px));left:0;right:0;text-align:center;font-size:clamp(14px,4vmin,22px);color:rgba(255,255,255,.4);font-variant-numeric:tabular-nums}
+#pvGrid{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:clamp(10px,4vmin,40px) clamp(16px,6vw,80px);width:100%;max-width:1400px}
+.pv-t{text-align:center;min-width:0}
+.pv-v{font-weight:800;font-size:var(--vs,80px);line-height:1;color:#e8e8e8;font-variant-numeric:tabular-nums;white-space:nowrap;transition:color .6s}
+.pv-l{font-size:calc(var(--vs,80px) * .24);color:rgba(255,255,255,.5);margin-top:.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pcView.stale .pv-v{opacity:.35}
+#pvMsg{color:rgba(255,255,255,.5);font-size:clamp(16px,4.5vmin,24px);text-align:center;max-width:80vw}
+#pvMsg:empty{display:none}
+body.night.night-red #pcView .pv-v,body.night.night-red #pcClock b{color:#c2321f}
+#devList .pckey{display:flex;gap:8px;align-items:center;margin:4px 14px 8px}
+#devList .pckey code{flex:1;font-size:15px;padding:12px;border-radius:10px;background:rgba(255,255,255,.08);overflow-wrap:anywhere;user-select:all}
+#devList a.pill{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-weight:600;text-decoration:none;margin:4px 14px 8px}
+#devList ol.small{padding-left:34px;line-height:1.55}
+#devList ol.small li{margin-bottom:6px}
+#devList .stat{margin:6px 14px;font-size:15px}
+#devList .stat.ok{color:var(--green)}
+#devList details{margin:2px 6px}
+#devList summary{cursor:pointer;padding:12px 8px;font-weight:600;list-style-position:inside}
+#devList .selrow{display:flex;align-items:center;gap:8px;padding:6px 14px}
+#devList .selrow input{flex:1;min-width:0;padding:10px 12px;font-size:16px}
+#devList .selrow .val{flex:none;font-variant-numeric:tabular-nums;color:var(--soft);min-width:4.5em;text-align:right}
+#devList .iconbtn{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.08);font-size:18px}
+#devList .opt .val{color:var(--soft);font-variant-numeric:tabular-nums;margin-left:auto;margin-right:12px;font-weight:400}
+#devList .opt .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+</style>
+<div id="pcView" hidden title="Tryck för att visa spelaren"><div id="pvTop"></div><div id="pvGrid"></div><div id="pvMsg"></div></div>
 <div id="nightVeil"></div>
 <div id="blank" hidden title="Tryck för att tända"></div>
 <div id="fxText"></div>
@@ -359,6 +399,7 @@ body.mview .corner{opacity:0;pointer-events:none}
 
 <div id="dropdown" hidden>
   <button id="mDev"><svg viewBox="0 0 24 24"><path d="M3 5h12v9H3zm-2 11h16v2H1zM18 6h5v13h-5zm2.5 8.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm0-6a1 1 0 100 2 1 1 0 000-2z"/></svg>Byt enhet</button>
+  <button id="mPc"><svg viewBox="0 0 24 24"><path d="M3 4h18v12H3zm2 2v8h14V6zM8 18h8v2H8z"/></svg>Datorstatus…</button>
   <button id="mMain"><svg viewBox="0 0 24 24"><path d="M3 5h8v14H3zm10 0h8v6h-8zm0 8h8v6h-8z"/></svg>Huvudskärm…</button>
   <button id="mWx"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v10h12V7zm2 2h3v6H8zm5 0h3v6h-3z"/></svg>Skärmsläckare…</button>
   <button id="mOut"><svg viewBox="0 0 24 24"><path d="M10 3h9a2 2 0 012 2v14a2 2 0 01-2 2h-9v-2h9V5h-9zm1.6 4.4L13 6l6 6-6 6-1.4-1.4 3.6-3.6H3v-2h12.2z"/></svg>Logga ut</button>
@@ -803,11 +844,12 @@ setInterval(shift, 120000);
 /* Klockan: långsam cirkelrörelse (ett varv på 6 min, radie 16 px) och dämpning efter 10 min */
 let clockSince = 0;
 setInterval(() => {
-  if ($('clock').hidden) return;
+  if ($('clock').hidden && $('pcView').hidden) return;
   const a = (Date.now() % 360000) / 360000 * Math.PI * 2, r = 16;
   const c = $('clock');
   c.style.setProperty('--ox', (Math.cos(a) * r).toFixed(1) + 'px');
   c.style.setProperty('--oy', (Math.sin(a) * r).toFixed(1) + 'px');
+  $('pcView').style.setProperty('--ox', c.style.getPropertyValue('--ox')); $('pcView').style.setProperty('--oy', c.style.getPropertyValue('--oy'));
   if (!c.classList.contains('dim') && clockSince && Date.now() - clockSince > 10 * 60 * 1000) c.classList.add('dim');
 }, 1000);
 
@@ -926,7 +968,7 @@ function applyMinimal(){
   mv.className = view ? ms : '';
   mv.classList.toggle('paused', !state?.is_playing);
   mv.hidden = !view;
-  document.body.classList.toggle('mview', view);
+  document.body.classList.toggle('mview', view || !$('pcView').hidden);
   document.body.classList.toggle('minimal', (minimal || saverMin) && !view);
   document.body.classList.remove('peek');
 }
@@ -941,6 +983,274 @@ function peekKeep(){
 }
 document.addEventListener('pointerdown', () => { if (document.body.classList.contains('peek')) peekKeep(); }, true);
 applyMinimal();
+
+/* ================= Datorstatus (temperaturer m.m. från datorn via MQTT) ================= */
+const PC_BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+const MQTT_SRC = 'https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js';
+const MQTT_SRI = 'sha384-lZUG9jmSBWAyKNozVczkWRUdfxVgKyhOKY1Do0G71s6q+DxHIsq+JAHZNGb9nFoO';
+let pc = { s: [], t: 0, host: '', online: null }, pcClient = null, pcLib = null;
+function pcOn(){ return store.get('pc_on') === '1' && !!pcKey(); }
+function pcKey(){ return store.get('pc_key') || ''; }
+function pcWhere(k){ return store.get('pc_w_' + k) !== '0'; }               // clock, main: på som standard
+function pcSel(){ try { const a = JSON.parse(store.get('pc_sel') || 'null'); return Array.isArray(a) ? a : null; } catch { return null; } }
+function pcNames(){ try { return JSON.parse(store.get('pc_names') || '{}') || {}; } catch { return {}; } }
+function pcFresh(){ return Date.now() - pc.t * 1000 < 20000 && pc.online !== 'offline'; }
+function newPcKey(){
+  const abc = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(24);
+  crypto.getRandomValues(a);
+  return Array.from(a, b => abc[b % abc.length]).join('');
+}
+function loadMqtt(){
+  if (window.mqtt?.connect) return Promise.resolve(window.mqtt);
+  return pcLib ||= new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = MQTT_SRC; sc.integrity = MQTT_SRI; sc.crossOrigin = 'anonymous';
+    sc.onload = () => window.mqtt?.connect ? res(window.mqtt) : rej(new Error('mqtt'));
+    sc.onerror = () => { pcLib = null; rej(new Error('Kunde inte ladda MQTT-biblioteket')); };
+    document.head.append(sc);
+  });
+}
+async function pcConnect(){
+  pcDisconnect(); pc.err = null;
+  if (!pcOn()) { renderPc(); return; }
+  try {
+    const m = await loadMqtt();
+    if (!pcOn()) return;
+    const base = 'spotifyskarm/' + pcKey() + '/';
+    const cl = m.connect(store.get('pc_broker') || PC_BROKER, {
+      clientId: 'skarm_' + newPcKey().slice(0, 10), clean: true, keepalive: 30,
+      reconnectPeriod: 5000, connectTimeout: 15000, protocolVersion: 4
+    });
+    pcClient = cl;
+    cl.on('connect', () => cl.subscribe([base + 'pc', base + 'status'], { qos: 0 }));
+    cl.on('message', (topic, buf) => {
+      if (cl !== pcClient) return;
+      const txt = buf.toString();
+      if (topic.endsWith('/status')) { pc.online = txt === 'online' ? 'online' : 'offline'; renderPc(); return; }
+      let d; try { d = JSON.parse(txt); } catch { return; }
+      if (!d || !Array.isArray(d.s)) return;
+      pc.s = d.s.filter(x => x && typeof x.id === 'string' && typeof x.v === 'number').slice(0, 400);
+      pc.t = +d.t || Math.floor(Date.now() / 1000);
+      pc.host = typeof d.host === 'string' ? d.host.slice(0, 60) : '';
+      if (pc.online !== 'offline') pc.online = 'online';
+      pcAutoPick();
+      renderPc();
+    });
+    cl.on('error', () => {});
+  } catch (e) { pc.err = e.message; renderPc(); }
+}
+function pcDisconnect(){ try { pcClient?.end(true); } catch {} pcClient = null; }
+
+/* Första gången data kommer: välj CPU- och GPU-temperatur automatiskt */
+function pcAutoPick(){
+  if (pcSel() || !pc.s.length) return;
+  const temps = pc.s.filter(x => x.type === 'Temperature');
+  const pick = (cat, prefs) => {
+    const list = temps.filter(x => x.cat === cat);
+    for (const re of prefs) { const f = list.find(x => re.test(x.name)); if (f) return f; }
+    return list[0];
+  };
+  const cpu = pick('CPU', [/package/i, /tctl|tdie/i, /core \(?average/i, /^core/i]);
+  const gpu = pick('GPU', [/^gpu core$/i, /core/i, /hot ?spot/i]);
+  const sel = [], names = pcNames();
+  if (cpu) { sel.push(cpu.id); names[cpu.id] ||= 'CPU'; }
+  if (gpu) { sel.push(gpu.id); names[gpu.id] ||= 'GPU'; }
+  if (!sel.length) return;
+  store.set('pc_sel', JSON.stringify(sel)); store.set('pc_names', JSON.stringify(names));
+}
+
+function pcFmt(x){
+  const v = x.v, u = x.u || '';
+  switch (x.type) {
+    case 'Temperature': return Math.round(v) + '°';
+    case 'Load': case 'Level': case 'Control': return Math.round(v) + ' %';
+    case 'Fan': return Math.round(v) + ' rpm';
+    case 'Clock': return v >= 1000 && /mhz/i.test(u) ? (v / 1000).toFixed(1).replace('.', ',') + ' GHz' : Math.round(v) + ' ' + u;
+    case 'Power': return Math.round(v) + ' W';
+    case 'Data': case 'SmallData': return (Math.round(v * 10) / 10).toString().replace('.', ',') + ' ' + u;
+    default: return (Math.round(v * 10) / 10).toString().replace('.', ',') + (u ? ' ' + u : '');
+  }
+}
+function pcLevel(x){
+  if (x.type === 'Temperature') return x.v >= 85 ? 'hot' : x.v >= 75 ? 'warm' : '';
+  if (x.type === 'Load') return x.v >= 95 ? 'warm' : '';
+  return '';
+}
+function pcLabel(x){
+  const n = pcNames()[x.id]; if (n) return n;
+  const c = x.cat && x.cat !== x.hw && !x.name.toLowerCase().includes(x.cat.toLowerCase()) ? x.cat + ' ' : '';
+  return c + x.name;                                   // t.ex. "CPU Core (Tctl/Tdie)", men "CPU Total" utan dubbel-CPU
+}
+function pcChosen(){
+  const ids = pcSel() || [], map = new Map(pc.s.map(x => [x.id, x]));
+  return ids.map(id => map.get(id)).filter(Boolean);
+}
+function pcLine(el){
+  const items = pcChosen(), fresh = pcFresh();
+  el.replaceChildren();
+  el.classList.toggle('stale', !fresh);
+  items.forEach((x, i) => {
+    if (i) el.append(Object.assign(document.createElement('span'), { className: 'sep', textContent: '·' }));
+    const sp = document.createElement('span');
+    const lv = fresh ? pcLevel(x) : '';
+    if (lv) sp.className = lv;
+    sp.append(pcLabel(x) + ' ', Object.assign(document.createElement('b'), { textContent: fresh ? pcFmt(x) : '–' }));
+    el.append(sp);
+  });
+}
+function renderPc(){
+  const on = pcOn();
+  if (on && pcWhere('main')) pcLine($('pcMain')); else $('pcMain').replaceChildren();
+  if (on && pcWhere('clock')) pcLine($('pcClock')); else $('pcClock').replaceChildren();
+  if (typeof applyClockOpts === 'function' && loggedIn) applyClockOpts();
+  if (!$('pcView').hidden) renderPcView();
+  const st = $('pcStat'); if (st) pcStatus(st);
+}
+function pcStatus(el){
+  let t, ok = false;
+  if (!pcKey()) t = 'Ingen nyckel ännu.';
+  else if (!pcOn()) t = 'Avstängt.';
+  else if (pc.err) t = pc.err;
+  else if (!pcClient?.connected) t = 'Ansluter till MQTT-tjänsten …';
+  else if (!pc.t) t = 'Ansluten. Väntar på data från datorn …';
+  else if (!pcFresh()) t = 'Ingen ny data från ' + (pc.host || 'datorn') + ' just nu (avstängd eller skriptet stoppat).';
+  else { ok = true; t = 'Tar emot data från ' + (pc.host || 'datorn') + ' · ' + pc.s.length + ' sensorer'; }
+  el.textContent = t; el.classList.toggle('ok', ok);
+}
+setInterval(() => { if (pcOn()) renderPc(); }, 5000);
+
+/* Datorstatus som skärmsläckare */
+function setPcView(on){
+  $('pcView').hidden = !on;
+  document.body.classList.toggle('mview', on || !$('minView').hidden);
+  if (on) { menu(false); $('sheet').hidden = true; renderPcView(); }
+}
+function renderPcView(){
+  const items = pcChosen(), fresh = pcFresh(), g = $('pvGrid');
+  $('pcView').classList.toggle('stale', !fresh);
+  $('pvTop').textContent = timeFmt.format(new Date()) + (pc.host ? '  ·  ' + pc.host : '');
+  $('pvMsg').textContent = !pcOn() ? 'Datorstatus är inte påslaget. Ställ in det under ⋮ → Datorstatus…'
+    : !pc.t ? 'Väntar på data från datorn …' : !items.length ? 'Inga värden valda. Välj under ⋮ → Datorstatus…'
+    : !fresh ? 'Ingen ny data från datorn just nu' : '';
+  const n = items.length;
+  const cols = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3, rows = Math.max(1, Math.ceil(n / cols));
+  const W = innerWidth, H = innerHeight;
+  const vs = Math.max(28, Math.min((W * .86 / cols) / 3.4, (H * .7 / rows) / 1.55));
+  g.style.setProperty('--cols', cols); g.style.setProperty('--vs', vs + 'px');
+  if (g.children.length !== n || [...g.children].some((c, i) => c.dataset.id !== items[i].id)) {
+    g.replaceChildren(...items.map(x => {
+      const t = document.createElement('div'); t.className = 'pv-t'; t.dataset.id = x.id;
+      t.append(Object.assign(document.createElement('div'), { className: 'pv-v' }), Object.assign(document.createElement('div'), { className: 'pv-l' }));
+      return t;
+    }));
+  }
+  items.forEach((x, i) => {
+    const t = g.children[i], lv = fresh ? pcLevel(x) : '';
+    t.className = 'pv-t' + (lv ? ' ' + lv : '');
+    t.firstChild.textContent = fresh ? pcFmt(x) : '–';
+    t.lastChild.textContent = pcLabel(x);
+  });
+}
+setInterval(() => { if (!$('pcView').hidden) $('pvTop').textContent = timeFmt.format(new Date()) + (pc.host ? '  ·  ' + pc.host : ''); }, 1000);
+addEventListener('resize', () => { if (!$('pcView').hidden) renderPcView(); });
+
+/* Inställningar */
+function openPcSettings(){
+  openSheet('Datorstatus');
+  const list = $('devList');
+  const el = (tag, props) => Object.assign(document.createElement(tag), props || {});
+  const h = t => el('h3', { textContent: t });
+  const small = t => el('p', { className: 'small', textContent: t });
+  if (!pcKey()) store.set('pc_key', newPcKey());
+
+  list.replaceChildren(small('Visa temperaturer och andra värden från din Windows-dator. Ett litet skript på datorn skickar värdena hit var tredje sekund.'));
+  list.append(switchRow('Datorstatus', store.get('pc_on') === '1', on => { store.set('pc_on', on ? '1' : null); pcConnect(); renderPc(); }));
+  const stat = el('p', { className: 'stat', id: 'pcStat' }); list.append(stat); pcStatus(stat);
+
+  // Uppsättning
+  const g1 = el('div', { className: 'group' });
+  g1.append(el('h4', { textContent: 'Koppla datorn' }));
+  const ol = el('ol', { className: 'small' });
+  for (const t of [
+    'Installera LibreHardwareMonitor och starta det som administratör. Slå på Options → Remote web server → Run.',
+    'Installera Python från python.org och kör  pip install paho-mqtt  i ett terminalfönster.',
+    'Ladda ner skriptet nedan och kör det med  python pcstatus.py. Klistra in nyckeln när skriptet frågar.'
+  ]) ol.append(el('li', { textContent: t }));
+  g1.append(ol, el('a', { className: 'pill', href: 'pcstatus.py', download: 'pcstatus.py', textContent: 'Ladda ner pcstatus.py' }));
+  g1.append(h('Kopplingsnyckel'));
+  const keyRow = el('div', { className: 'pckey' });
+  const code = el('code', { textContent: pcKey() });
+  const cp = el('button', { className: 'iconbtn', title: 'Kopiera', textContent: '⧉' });
+  cp.setAttribute('aria-label', 'Kopiera nyckeln');
+  cp.onclick = async () => { try { await navigator.clipboard.writeText(pcKey()); toast('Nyckeln är kopierad'); } catch { toast('Markera och kopiera nyckeln för hand'); } };
+  keyRow.append(code, cp);
+  g1.append(keyRow, small('Nyckeln fungerar som ett lösenord till din kanal. Dela den inte.'));
+  g1.append(row('Skapa ny nyckel', 'Den gamla slutar fungera – skriptet måste få den nya', () => {
+    store.set('pc_key', newPcKey()); pc = { s: [], t: 0, host: '', online: null }; pcConnect(); openPcSettings();
+  }));
+  list.append(g1);
+
+  // Var
+  list.append(h('Visa på'));
+  list.append(switchRow('Huvudskärmen', pcWhere('main'), on => { store.set('pc_w_main', on ? null : '0'); renderPc(); }));
+  list.append(switchRow('Klockan', pcWhere('clock'), on => { store.set('pc_w_clock', on ? null : '0'); renderPc(); }));
+  list.append(small('Som skärmsläckare: välj Datorstatus under ⋮ → Skärmsläckare…'));
+
+  // Valda värden
+  const sel = pcSel() || [], names = pcNames(), byId = new Map(pc.s.map(x => [x.id, x]));
+  list.append(h('Valda värden'));
+  if (!sel.length) list.append(small(pc.s.length ? 'Inga valda än. Slå på värden i listan nedan.' : 'Värdena dyker upp här när datorn har skickat data.'));
+  sel.forEach((id, i) => {
+    const x = byId.get(id);
+    const r = el('div', { className: 'selrow' });
+    const inp = el('input', { value: names[id] || '', placeholder: x ? pcLabel({ ...x, id: '__' }) : id, maxLength: 24 });
+    inp.setAttribute('aria-label', 'Namn');
+    inp.onchange = () => { const n = pcNames(); if (inp.value.trim()) n[id] = inp.value.trim(); else delete n[id]; store.set('pc_names', JSON.stringify(n)); renderPc(); };
+    const val = el('span', { className: 'val', textContent: x ? pcFmt(x) : '–' });
+    const up = el('button', { className: 'iconbtn', textContent: '↑', disabled: i === 0 });
+    up.setAttribute('aria-label', 'Flytta upp');
+    up.onclick = () => { const a = pcSel(); [a[i - 1], a[i]] = [a[i], a[i - 1]]; store.set('pc_sel', JSON.stringify(a)); renderPc(); openPcSettings(); };
+    const rm = el('button', { className: 'iconbtn', textContent: '×' });
+    rm.setAttribute('aria-label', 'Ta bort');
+    rm.onclick = () => { store.set('pc_sel', JSON.stringify(pcSel().filter(v => v !== id))); renderPc(); openPcSettings(); };
+    r.append(inp, val, up, rm); list.append(r);
+  });
+
+  // Alla sensorer, grupperade per hårdvara
+  if (pc.s.length) {
+    list.append(h('Alla värden från datorn'));
+    const groups = new Map();
+    for (const x of pc.s) { const k = x.hw || x.cat || 'Övrigt'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+    for (const [hw, xs] of groups) {
+      const d = el('details'); d.append(el('summary', { textContent: hw + ' (' + xs.length + ')' }));
+      xs.sort((a, b) => (a.type === 'Temperature' ? 0 : 1) - (b.type === 'Temperature' ? 0 : 1));
+      for (const x of xs) {
+        const on = (pcSel() || []).includes(x.id);
+        const b = switchRow(x.name, on, v => {
+          const a = pcSel() || [];
+          store.set('pc_sel', JSON.stringify(v ? [...a.filter(y => y !== x.id), x.id] : a.filter(y => y !== x.id)));
+          renderPc();
+        });
+        b.querySelector('.name').after(el('span', { className: 'val', textContent: pcFmt(x) }));
+        d.append(b);
+      }
+      list.append(d);
+    }
+    list.append(small('Ändringar i listan syns i "Valda värden" nästa gång du öppnar den här rutan.'));
+  }
+
+  // Avancerat
+  const adv = el('details'); adv.append(el('summary', { textContent: 'Avancerat' }));
+  const bi = el('input', { value: store.get('pc_broker') || '', placeholder: PC_BROKER, id: 'pcBroker', autocomplete: 'off' });
+  bi.setAttribute('aria-label', 'MQTT-adress');
+  bi.style.cssText = 'width:calc(100% - 28px);margin:4px 14px';
+  bi.onchange = () => { store.set('pc_broker', bi.value.trim() || null); pcConnect(); };
+  adv.append(small('Egen MQTT-tjänst (wss://…). Lämna tomt för HiveMQ:s kostnadsfria tjänst. Ändra då också BROKER_HOST i skriptet.'), bi);
+  list.append(adv);
+}
+$('mPc').onclick = () => { menu(false); openPcSettings(); };
+swipeable($('pcView'));
+$('pcView').onclick = () => { if (swallowClick()) return; setPcView(false); touch(); };
 
 /* ---------- Vad som visas på huvudskärmen ---------- */
 const MAIN = [
@@ -1095,8 +1405,10 @@ function applyClockOpts(){
   $('date').hidden = !clkOpt('date');
   $('weather').hidden = !(clkOpt('wx') && wxReady);
   $('clockNow').hidden = !clkOpt('now');
+  $('pcClock').hidden = !(pcOn() && pcWhere('clock'));
   const anyNow = clkOpt('now') && !!$('clockNow').textContent;
-  document.body.classList.toggle('bare', $('date').hidden && $('weather').hidden && !anyNow && !(clkOpt('now') && state?.is_playing));
+  const anyPc = !$('pcClock').hidden && !!$('pcClock').textContent;
+  document.body.classList.toggle('bare', $('date').hidden && $('weather').hidden && !anyNow && !anyPc && !(clkOpt('now') && state?.is_playing));
   fitClock();
 }
 async function loadWeather(){
@@ -1211,7 +1523,7 @@ applyClockOpts();
 
 /* Klockan: tryck var som helst för att visa spelaren */
 let wakeUntil = 0, clockForced = false, clockShownAt = 0, lastTouch = Date.now();
-const SAVER_TYPES = [['clock', 'Klocka'], ['minimal', 'Minimalt'], ['blank', 'Släckt skärm']];
+const SAVER_TYPES = [['clock', 'Klocka'], ['minimal', 'Minimalt'], ['pc', 'Datorstatus'], ['blank', 'Släckt skärm']];
 const SAVER_TIMES = [[0, 'Av'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min'], [1800, '30 min']];
 // Flytta över gamla inställningar (två separata timers) till den nya
 (() => {
@@ -1222,7 +1534,7 @@ const SAVER_TIMES = [[0, 'Av'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [90
   }
   store.set('clk_auto', null); store.set('blank_auto', null);
 })();
-function saverType(){ const t = store.get('saver_type'); return t === 'blank' || t === 'minimal' ? t : 'clock'; }
+function saverType(){ const t = store.get('saver_type'); return t === 'blank' || t === 'minimal' || t === 'pc' ? t : 'clock'; }
 function saverAfter(){ return +store.get('saver_after') || 0; }
 function touch(){ lastTouch = Date.now(); }
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, touch, true);
@@ -1305,6 +1617,7 @@ function startSaver(){
   menu(false); $('sheet').hidden = true;
   const t = saverType();
   if (t === 'blank') blankScreen();
+  else if (t === 'pc') setPcView(true);
   else if (t === 'minimal' && state?.item && !clockShowing()) { saverMin = true; document.body.classList.remove('peek'); applyMinimal(); }
   else showClockNow();
 }
@@ -1318,6 +1631,7 @@ setInterval(() => {
   if (Date.now() - lastTouch <= sec * 1000) return;
   const t = saverType();
   if (t === 'blank') blankScreen();
+  else if (t === 'pc') { if ($('pcView').hidden) setPcView(true); }
   else if (t === 'minimal' && state?.item && !clockShowing()) {
     if (!saverMin && (!minimal || document.body.classList.contains('peek'))) { saverMin = true; applyMinimal(); }
   }
@@ -1444,7 +1758,7 @@ function showPlayer(){
   $('full').hidden = isApp(); $('menu').hidden = false;
   document.body.classList.toggle('app', isApp());   // helskärmsknappen behövs inte i appen
   updateView();
-  keepAwake(); lockLandscape(); poll(); loadWeather();
+  keepAwake(); lockLandscape(); poll(); loadWeather(); pcConnect();
 }
 $('login').onclick = login;
 $('cid').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
