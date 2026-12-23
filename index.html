@@ -404,6 +404,7 @@ body.night.night-red #pcView .pv-v,body.night.night-red #pcClock b{color:#c2321f
   <button id="mPc"><svg viewBox="0 0 24 24"><path d="M3 4h18v12H3zm2 2v8h14V6zM8 18h8v2H8z"/></svg>Datorstatus…</button>
   <button id="mMain"><svg viewBox="0 0 24 24"><path d="M3 5h8v14H3zm10 0h8v6h-8zm0 8h8v6h-8z"/></svg>Huvudskärm…</button>
   <button id="mWx"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v10h12V7zm2 2h3v6H8zm5 0h3v6h-3z"/></svg>Skärmsläckare…</button>
+  <p id="modeInfo" style="font-size:12px;color:var(--soft);margin:6px 14px 4px"></p>
   <button id="mOut"><svg viewBox="0 0 24 24"><path d="M10 3h9a2 2 0 012 2v14a2 2 0 01-2 2h-9v-2h9V5h-9zm1.6 4.4L13 6l6 6-6 6-1.4-1.4 3.6-3.6H3v-2h12.2z"/></svg>Logga ut</button>
 </div>
 
@@ -1740,7 +1741,13 @@ $('full').onclick = async () => {
 };
 // Efter skärmlås: första trycket återställer helskärm + liggande läge
 let refullArmed = false;
-function isApp(){ return matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; }
+function isApp(){ return matchMedia('(display-mode: fullscreen)').matches; }   // installerad app i helskärm
+function runMode(){
+  if (matchMedia('(display-mode: fullscreen)').matches) return 'Installerad app (helskärm)';
+  if (matchMedia('(display-mode: standalone)').matches) return 'Installerad app, men utan helskärm';
+  if (matchMedia('(display-mode: minimal-ui)').matches) return 'Genväg (minimal webbläsare)';
+  return 'Webbläsare / genväg';
+}
 function armRefull(){
   if (refullArmed || store.get('wantFull') !== '1' || document.fullscreenElement) return;
   if (isApp()) return;                              // appen från hemskärmen är redan i helskärm, utan Chromes notis
@@ -1752,7 +1759,7 @@ function armRefull(){
   };
   document.addEventListener('pointerup', h, true);
 }
-function menu(open){ $('dropdown').hidden = !open; $('menu').setAttribute('aria-expanded', String(open)); }
+function menu(open){ if (open) $('modeInfo').textContent = 'Körs som: ' + runMode(); $('dropdown').hidden = !open; $('menu').setAttribute('aria-expanded', String(open)); }
 $('menu').onclick = e => { e.stopPropagation(); menu($('dropdown').hidden); };
 document.addEventListener('click', e => { if (!$('dropdown').hidden && !e.target.closest('#dropdown')) menu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { menu(false); $('sheet').hidden = true; } });
@@ -1779,6 +1786,7 @@ function showPlayer(){
   $('setup').style.display = 'none';
   $('full').hidden = isApp(); $('menu').hidden = false;
   document.body.classList.toggle('app', isApp());   // helskärmsknappen behövs inte i appen
+  armRefull();                                       // har du valt helskärm förut: första trycket går in i helskärm igen
   updateView();
   keepAwake(); lockLandscape(); poll(); loadWeather(); pcConnect();
 }
