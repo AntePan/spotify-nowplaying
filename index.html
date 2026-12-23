@@ -1116,9 +1116,11 @@ function pcGroups(){
   }
   return groups;
 }
+function pcHideStale(){ return store.get('pc_hide_stale') !== '0'; }   // på som standard
 function pcLine(el){
   const groups = pcGroups(), fresh = pcFresh();
   el.replaceChildren();
+  if (!fresh && pcHideStale()) return;              // ingen kontakt: visa inget alls i stället för –
   el.classList.toggle('stale', !fresh);
   groups.forEach((g, i) => {
     if (i) el.append(Object.assign(document.createElement('span'), { className: 'sep', textContent: '·' }));
@@ -1165,12 +1167,12 @@ function setPcView(on){
   if (on) { menu(false); $('sheet').hidden = true; renderPcView(); }
 }
 function renderPcView(){
-  const groups = pcGroups(), items = groups, fresh = pcFresh(), g = $('pvGrid');
+  const fresh = pcFresh(), groups = !fresh && pcHideStale() ? [] : pcGroups(), items = groups, g = $('pvGrid');
   $('pcView').classList.toggle('stale', !fresh);
   $('pvTop').textContent = timeFmt.format(new Date()) + (pc.host ? '  ·  ' + pc.host : '');
   $('pvMsg').textContent = !pcOn() ? 'Datorstatus är inte påslaget. Ställ in det under ⋮ → Datorstatus…'
     : !pc.t ? 'Väntar på data från datorn …' : !items.length ? 'Inga värden valda. Välj under ⋮ → Datorstatus…'
-    : !fresh ? 'Ingen ny data från datorn just nu' : '';
+    : !fresh ? 'Ingen kontakt med datorn just nu' : '';
   const n = items.length;
   const cols = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3, rows = Math.max(1, Math.ceil(n / cols));
   const W = innerWidth, H = innerHeight;
@@ -1236,6 +1238,8 @@ function openPcSettings(){
   list.append(h('Visa på'));
   list.append(switchRow('Huvudskärmen', pcWhere('main'), on => { store.set('pc_w_main', on ? null : '0'); renderPc(); }));
   list.append(switchRow('Klockan', pcWhere('clock'), on => { store.set('pc_w_clock', on ? null : '0'); renderPc(); }));
+  list.append(switchRow('Dölj när datorn inte svarar', pcHideStale(), on => { store.set('pc_hide_stale', on ? null : '0'); renderPc(); }));
+  list.append(small('På: raden försvinner när datorn är avstängd. Av: värdena visas som –.'));
   list.append(small('Som skärmsläckare: välj Datorstatus under ⋮ → Skärmsläckare…'));
 
   // Valda värden
