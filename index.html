@@ -7,6 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Spelas nu</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -1022,23 +1024,39 @@ async function pcConnect(){
       reconnectPeriod: 5000, connectTimeout: 15000, protocolVersion: 4
     });
     pcClient = cl;
-    cl.on('connect', () => cl.subscribe([base + 'pc', base + 'status'], { qos: 0 }));
+    cl.on('connect', () => { cl.subscribe([base + 'pc', base + 'all', base + 'status'], { qos: 0 }); pcPublishSel(); });
     cl.on('message', (topic, buf) => {
       if (cl !== pcClient) return;
       const txt = buf.toString();
       if (topic.endsWith('/status')) { pc.online = txt === 'online' ? 'online' : txt === 'nolhm' ? 'nolhm' : 'offline'; renderPc(); return; }
       let d; try { d = JSON.parse(txt); } catch { return; }
       if (!d || !Array.isArray(d.s)) return;
-      pc.s = d.s.filter(x => x && typeof x.id === 'string' && typeof x.v === 'number').slice(0, 400);
-      pc.t = +d.t || Math.floor(Date.now() / 1000);
-      pc.host = typeof d.host === 'string' ? d.host.slice(0, 60) : '';
-      pc.online = 'online';
+      const list = d.s.filter(x => x && typeof x.id === 'string' && typeof x.v === 'number').slice(0, 600);
+      if (topic.endsWith('/all')) {                    // hela sensorlistan (kommer sällan)
+        const prev = pc.s.length;
+        const cur = new Map(pc.s.map(x => [x.id, x]));
+        pc.s = list.map(x => { const c = cur.get(x.id); return c && (+d.t || 0) < pc.t ? { ...x, v: c.v } : x; });
+        if (pc.s.length !== prev && $('sheetTitle').textContent === 'Datorstatus' && !$('sheet').hidden && !document.activeElement?.closest?.('#devList')) openPcSettings();
+      } else {                                          // valda värden (var tredje sekund)
+        const idx = new Map(pc.s.map((x, i) => [x.id, i]));
+        for (const x of list) { if (idx.has(x.id)) pc.s[idx.get(x.id)] = x; else pc.s.push(x); }
+        pc.t = +d.t || Math.floor(Date.now() / 1000);
+      }
+      pc.host = typeof d.host === 'string' ? d.host.slice(0, 60) : pc.host;
+      if (!topic.endsWith('/all')) pc.online = 'online';
       pcAutoPick();
       renderPc();
     });
     cl.on('error', () => {});
   } catch (e) { pc.err = e.message; renderPc(); }
 }
+/* Berätta för datorn vilka värden skärmen vill ha, så skickas bara de ofta */
+function pcPublishSel(){
+  const sel = pcSel();
+  if (!pcClient?.connected || !sel) return;
+  pcClient.publish('spotifyskarm/' + pcKey() + '/sel', JSON.stringify(sel), { qos: 1, retain: true });
+}
+function pcRequestAll(){ if (pcClient?.connected) pcClient.publish('spotifyskarm/' + pcKey() + '/req', '1', { qos: 0 }); }
 function pcDisconnect(){ try { pcClient?.end(true); } catch {} pcClient = null; }
 
 /* Första gången data kommer: välj CPU- och GPU-temperatur automatiskt */
@@ -1056,7 +1074,7 @@ function pcAutoPick(){
   if (cpu) { sel.push(cpu.id); names[cpu.id] ||= 'CPU'; }
   if (gpu) { sel.push(gpu.id); names[gpu.id] ||= 'GPU'; }
   if (!sel.length) return;
-  store.set('pc_sel', JSON.stringify(sel)); store.set('pc_names', JSON.stringify(names));
+  store.set('pc_sel', JSON.stringify(sel)); store.set('pc_names', JSON.stringify(names)); pcPublishSel();
 }
 
 function pcFmt(x){
@@ -1164,6 +1182,7 @@ function openPcSettings(){
   const h = t => el('h3', { textContent: t });
   const small = t => el('p', { className: 'small', textContent: t });
   if (!pcKey()) store.set('pc_key', newPcKey());
+  pcRequestAll();
 
   list.replaceChildren(small('Visa temperaturer och andra värden från din Windows-dator. Ett litet skript på datorn skickar värdena hit var tredje sekund.'));
   list.append(switchRow('Datorstatus', store.get('pc_on') === '1', on => { store.set('pc_on', on ? '1' : null); pcConnect(); renderPc(); }));
@@ -1211,14 +1230,15 @@ function openPcSettings(){
     const val = el('span', { className: 'val', textContent: x ? pcFmt(x) : '–' });
     const up = el('button', { className: 'iconbtn', textContent: '↑', disabled: i === 0 });
     up.setAttribute('aria-label', 'Flytta upp');
-    up.onclick = () => { const a = pcSel(); [a[i - 1], a[i]] = [a[i], a[i - 1]]; store.set('pc_sel', JSON.stringify(a)); renderPc(); openPcSettings(); };
+    up.onclick = () => { const a = pcSel(); [a[i - 1], a[i]] = [a[i], a[i - 1]]; store.set('pc_sel', JSON.stringify(a)); pcPublishSel(); renderPc(); openPcSettings(); };
     const rm = el('button', { className: 'iconbtn', textContent: '×' });
     rm.setAttribute('aria-label', 'Ta bort');
-    rm.onclick = () => { store.set('pc_sel', JSON.stringify(pcSel().filter(v => v !== id))); renderPc(); openPcSettings(); };
+    rm.onclick = () => { store.set('pc_sel', JSON.stringify(pcSel().filter(v => v !== id))); pcPublishSel(); renderPc(); openPcSettings(); };
     r.append(inp, val, up, rm); list.append(r);
   });
 
   // Alla sensorer, grupperade per hårdvara
+  if (pcOn() && pc.t && pc.s.length < 20) list.append(small('Hämtar alla värden från datorn …'));
   if (pc.s.length) {
     list.append(h('Alla värden från datorn'));
     const groups = new Map();
@@ -1231,7 +1251,7 @@ function openPcSettings(){
         const b = switchRow(x.name, on, v => {
           const a = pcSel() || [];
           store.set('pc_sel', JSON.stringify(v ? [...a.filter(y => y !== x.id), x.id] : a.filter(y => y !== x.id)));
-          renderPc();
+          pcPublishSel(); renderPc();
         });
         b.querySelector('.name').after(el('span', { className: 'val', textContent: pcFmt(x) }));
         d.append(b);
